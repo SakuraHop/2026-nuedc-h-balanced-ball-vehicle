@@ -1,7 +1,8 @@
 Publication copy: this repository tree
 Changed branch: main
+Source archive SHA256: 6C558C38A949662100322CFD6A5B4DE26BA7BBE3DC522C6237CB044AA3EBC949
 Primary changed fields:
 - firmware/: retained source and SysConfig; excluded Keil generated outputs and per-user IDE files
 - vision/: retained MaixCAM2 YOLO11/RTSP/USART4 source and MUD descriptor; excluded model binaries and device credentials
 - docs/: added reproducibility, protocol, constraints, and result-summary documentation
-- audit/: added diff record, verification record, and rollback script
+- audit/: added diff record, verification record, and executable rollback script

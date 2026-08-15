@@ -1,10 +1,49 @@
-Status: pending initial static verification and rollback-copy test.
+Status: verified for the public-source packaging branch.
 Repository branch: main
-Changed fields: firmware source cleanup, MaixCAM2 vision source, model descriptor, public documentation, audit tooling.
-Paths:
+Changed fields: firmware source cleanup, MaixCAM2 vision source, YOLO11 MUD descriptor, public documentation, audit tooling.
+Public paths:
 1. firmware/
 2. vision/steel_ball_vision_rtsp_uart4.py
 3. audit/DIFF_FILE
 4. audit/ROLLBACK.sh
 
-The exact command outputs are appended after execution.
+SOURCE PRESERVATION
+Input archive: empty.zip
+SHA256: 6C558C38A949662100322CFD6A5B4DE26BA7BBE3DC522C6237CB044AA3EBC949
+Original archive was copied into ignored local preservation storage before the public tree was prepared.
+
+BASELINE
+Working directory: repository root
+Command: python tools/verify_open_source_package.py --source .audit/baseline/empty --mode baseline
+Input: raw extracted archive source
+Literal output:
+BASELINE_LAYOUT_OK c_sources=13 headers=13 generated_entries=35
+BASELINE_PROTOCOL_OK command=A3B301C3 reply_length=12
+BASELINE_PASS
+Exit status: 0
+
+MODIFIED
+Working directory: repository root
+Command: python tools/verify_open_source_package.py --source . --mode modified
+Input: public source package on branch main
+Literal output:
+MODIFIED_LAYOUT_OK firmware=present vision=present docs=present
+MODIFIED_PROTOCOL_OK request=A3B301C3 reply=A3B3<current_x><update_x><flag>00000000C3
+MODIFIED_PYTHON_OK compile=pass
+MODIFIED_HYGIENE_OK generated_files=0 credential_patterns=0 scanned_text_files=43
+MODIFIED_PASS
+Exit status: 0
+
+ROLLBACK
+Working directory: independent clone of branch main
+Mutation before rollback: appended ROLLBACK_TEST_MARKER=must_be_removed to README.md
+Command: bash audit/ROLLBACK.sh
+Literal output:
+HEAD is now at 479c2dc Initial open-source release for 2026 NUEDC H problem
+MODIFIED_LAYOUT_OK firmware=present vision=present docs=present
+MODIFIED_PROTOCOL_OK request=A3B301C3 reply=A3B3<current_x><update_x><flag>00000000C3
+MODIFIED_PYTHON_OK compile=pass
+MODIFIED_HYGIENE_OK generated_files=0 credential_patterns=0 scanned_text_files=43
+MODIFIED_PASS
+Exit status: 0
+Restored behavior/status: marker absent after rollback; git status --porcelain returned empty; modified static check passed.
