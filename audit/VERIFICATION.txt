@@ -1,4 +1,4 @@
-Status: verification record pending final independent-clone rollback test.
+Status: verified for the public-source packaging branch.
 Repository branch: main
 Changed fields: README project homepage, engineering materials, report-derived media, build guide, public package verifier.
 Public paths:
@@ -10,7 +10,7 @@ Public paths:
 SOURCE PRESERVATION
 Input archive: empty.zip
 SHA256: 6C558C38A949662100322CFD6A5B4DE26BA7BBE3DC522C6237CB044AA3EBC949
-Result: matched the preserved ignored copy after the public-page update.
+Result: hash matched the preserved ignored copy after the public-page update.
 
 BASELINE
 Working directory: repository root
@@ -36,12 +36,31 @@ MODIFIED_PASS
 Exit status: 0
 
 ROLLBACK
-Working directory: independent clone of branch main
-Command: bash audit/ROLLBACK.sh
-Input: a README.md containing one appended ROLLBACK_TEST_MARKER line
-Result: to be appended after the independent-clone test.
+Working directory: independent clone C:\Users\ACER\Desktop\2026-nuedc-h-balanced-ball-vehicle-rollback-test
+Mutation before rollback: appended ROLLBACK_TEST_MARKER=must_be_removed to README.md
+Command: C:\Program Files\Git\bin\bash.exe audit/ROLLBACK.sh
+Input: independent clone at e62dcf0dfad16384f77bc6ac72518e515d2056ff with the marker appended
+Literal output:
+HEAD is now at e62dcf0 Upgrade project documentation and showcase assets
+MODIFIED_LAYOUT_OK firmware=present vision=present docs=present media=present
+MODIFIED_PROTOCOL_OK request=A3B301C3 reply=A3B3<current_x><update_x><flag>00000000C3
+MODIFIED_PYTHON_OK compile=pass
+MODIFIED_MATERIALS_OK pdfs=2 images=4
+MODIFIED_HYGIENE_OK generated_files=0 credential_patterns=0 scanned_text_files=45
+MODIFIED_PASS
+Exit status: 0
+Restored behavior/status: marker absent after rollback; git status --porcelain returned empty; modified static check passed; clone HEAD restored to e62dcf0dfad16384f77bc6ac72518e515d2056ff.
 
 PUBLISH
 Remote: https://github.com/SakuraHop/2026-nuedc-h-balanced-ball-vehicle.git
 Branch: main
-Result: to be appended after push and remote reference verification.
+Command: git -c http.extraHeader=<ephemeral authorization header> push origin main
+Literal output:
+To https://github.com/SakuraHop/2026-nuedc-h-balanced-ball-vehicle.git
+   c12baa0..e62dcf0  main -> main
+Exit status: 0
+Verification command: git -C <repository> ls-remote origin refs/heads/main
+Literal output:
+e62dcf0dfad16384f77bc6ac72518e515d2056ff	refs/heads/main
+Exit status: 0
+Remote status: project-homepage content commit e62dcf0dfad16384f77bc6ac72518e515d2056ff was pushed and remote-ref verified before this audit-record update.
