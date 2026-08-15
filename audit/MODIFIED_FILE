@@ -1,0 +1,7 @@
+Publication copy: this repository tree
+Changed branch: main
+Primary changed fields:
+- firmware/: retained source and SysConfig; excluded Keil generated outputs and per-user IDE files
+- vision/: retained MaixCAM2 YOLO11/RTSP/USART4 source and MUD descriptor; excluded model binaries and device credentials
+- docs/: added reproducibility, protocol, constraints, and result-summary documentation
+- audit/: added diff record, verification record, and rollback script

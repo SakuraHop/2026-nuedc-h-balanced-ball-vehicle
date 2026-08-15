@@ -1,0 +1,23 @@
+# Keil MDK user state and generated binaries
+firmware/keil/Objects/
+firmware/**/*.uvoptx
+firmware/**/*.uvguix.*
+firmware/**/*.{axf,hex,map,lnp,dep,htm,o,d}
+
+# MaixCAM2 model binaries and runtime files
+vision/models/*.axmodel
+vision/models/*.pt
+vision/models/*.onnx
+__pycache__/
+*.py[cod]
+
+# Local source-preservation and rollback-test copies
+.audit/source/
+.audit/baseline/
+.rollback-test/
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

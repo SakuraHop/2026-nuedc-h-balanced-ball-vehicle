@@ -1,0 +1,3 @@
+# Preserve the supplied embedded sources byte-for-byte in the public copy.
+# Their original trailing whitespace is not treated as a patch error.
+firmware/** -whitespace

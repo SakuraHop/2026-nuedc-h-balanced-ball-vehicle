@@ -1,0 +1,13 @@
+--- original archive snapshot (.audit/baseline/empty)
++++ public source package (repository root)
+@@ publication changes @@
+- raw top-level folder name: empty/
++ published source layout: firmware/
+- keil/Objects/ generated build outputs
+- *.uvoptx and *.uvguix.* per-user Keil state
++ retained all C/H, SysConfig, startup, linker and Keil project source files
++ added vision/steel_ball_vision_rtsp_uart4.py
++ added vision/models/steel_ball_yolo11n_2026-07-30_final_640x480.mud
++ added README, MIT license, protocol/build/constraint documentation
++ added static verification and rollback tooling
+- no model binaries, datasets, report PDF, problem PDF, credentials, network passwords, or local source snapshots are tracked

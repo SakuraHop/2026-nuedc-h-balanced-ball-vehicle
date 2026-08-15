@@ -1,0 +1,373 @@
+/**
+ * These arguments were used when this file was generated. They will be automatically applied on subsequent loads
+ * via the GUI or CLI. Run CLI with '--help' for additional information on how to override these arguments.
+ * @cliArgs --device "MSPM0G351X" --part "Default" --package "LQFP-100(PZ)" --product "mspm0_sdk@2.10.00.04"
+ * @v2CliArgs --device "MSPM0G3519" --package "LQFP-100(PZ)" --product "mspm0_sdk@2.10.00.04"
+ * @versions {"tool":"1.27.1+4634"}
+ */
+
+/**
+ * Import the modules used in this configuration.
+ */
+const GPIO   = scripting.addModule("/ti/driverlib/GPIO", {}, false);
+const GPIO1  = GPIO.addInstance();
+const GPIO2  = GPIO.addInstance();
+const GPIO3  = GPIO.addInstance();
+const GPIO4  = GPIO.addInstance();
+const GPIO5  = GPIO.addInstance();
+const GPIO6  = GPIO.addInstance();
+const GPIO7  = GPIO.addInstance();
+const GPIO8  = GPIO.addInstance();
+const I2C    = scripting.addModule("/ti/driverlib/I2C", {}, false);
+const I2C1   = I2C.addInstance();
+const PWM    = scripting.addModule("/ti/driverlib/PWM", {}, false);
+const PWM1   = PWM.addInstance();
+const QEI    = scripting.addModule("/ti/driverlib/QEI", {}, false);
+const QEI1   = QEI.addInstance();
+const QEI2   = QEI.addInstance();
+const SYSCTL = scripting.addModule("/ti/driverlib/SYSCTL");
+const TIMER  = scripting.addModule("/ti/driverlib/TIMER", {}, false);
+const TIMER1 = TIMER.addInstance();
+const TIMER2 = TIMER.addInstance();
+const TIMER3 = TIMER.addInstance();
+const UART   = scripting.addModule("/ti/driverlib/UART", {}, false);
+const UART1  = UART.addInstance();
+const UART2  = UART.addInstance();
+const UART3  = UART.addInstance();
+const UART4  = UART.addInstance();
+const UART5  = UART.addInstance();
+const UART6  = UART.addInstance();
+
+/**
+ * Write custom configuration values to the imported modules.
+ */
+const divider6       = system.clockTree["PLL_CLK2X_DIV"];
+divider6.divideValue = 4;
+
+const divider7       = system.clockTree["PLL_PDIV"];
+divider7.divideValue = 2;
+
+const divider9       = system.clockTree["UDIV"];
+divider9.divideValue = 2;
+
+const gate7  = system.clockTree["MFCLKGATE"];
+gate7.enable = true;
+
+const multiplier2         = system.clockTree["PLL_QDIV"];
+multiplier2.multiplyValue = 10;
+
+const mux8       = system.clockTree["HSCLKMUX"];
+mux8.inputSelect = "HSCLKMUX_SYSPLL2X";
+
+GPIO1.port                          = "PORTB";
+GPIO1.$name                         = "BUZZER";
+GPIO1.associatedPins[0].assignedPin = "8";
+GPIO1.associatedPins[0].$name       = "PB8";
+
+const Board = scripting.addModule("/ti/driverlib/Board", {}, false);
+
+GPIO2.port                               = "PORTB";
+GPIO2.$name                              = "KEY_B";
+GPIO2.associatedPins.create(2);
+GPIO2.associatedPins[0].direction        = "INPUT";
+GPIO2.associatedPins[0].internalResistor = "PULL_UP";
+GPIO2.associatedPins[0].$name            = "PLUS";
+GPIO2.associatedPins[0].assignedPin      = "20";
+GPIO2.associatedPins[0].pin.$assign      = "PB20";
+GPIO2.associatedPins[1].$name            = "MINUS";
+GPIO2.associatedPins[1].direction        = "INPUT";
+GPIO2.associatedPins[1].internalResistor = "PULL_UP";
+GPIO2.associatedPins[1].assignedPin      = "19";
+GPIO2.associatedPins[1].pin.$assign      = "PB19";
+
+GPIO3.$name                         = "LED";
+GPIO3.port                          = "PORTB";
+GPIO3.associatedPins[0].$name       = "PB6";
+GPIO3.associatedPins[0].assignedPin = "6";
+
+GPIO4.$name                              = "KEY_A";
+GPIO4.port                               = "PORTA";
+GPIO4.associatedPins.create(2);
+GPIO4.associatedPins[0].$name            = "SURE";
+GPIO4.associatedPins[0].direction        = "INPUT";
+GPIO4.associatedPins[0].internalResistor = "PULL_UP";
+GPIO4.associatedPins[0].assignedPin      = "21";
+GPIO4.associatedPins[1].$name            = "ANGLE";
+GPIO4.associatedPins[1].direction        = "INPUT";
+GPIO4.associatedPins[1].internalResistor = "PULL_UP";
+GPIO4.associatedPins[1].assignedPin      = "22";
+GPIO4.associatedPins[1].pin.$assign      = "PA22";
+
+GPIO5.$name                          = "MOTO_A";
+GPIO5.port                           = "PORTB";
+GPIO5.associatedPins.create(2);
+GPIO5.associatedPins[0].$name        = "AIN1";
+GPIO5.associatedPins[0].assignedPin  = "12";
+GPIO5.associatedPins[0].initialValue = "SET";
+GPIO5.associatedPins[1].$name        = "AIN2";
+GPIO5.associatedPins[1].assignedPin  = "13";
+GPIO5.associatedPins[1].initialValue = "SET";
+
+GPIO6.$name                          = "MOTO_B";
+GPIO6.port                           = "PORTB";
+GPIO6.associatedPins.create(2);
+GPIO6.associatedPins[0].$name        = "BIN1";
+GPIO6.associatedPins[0].assignedPin  = "11";
+GPIO6.associatedPins[0].initialValue = "SET";
+GPIO6.associatedPins[1].$name        = "BIN2";
+GPIO6.associatedPins[1].assignedPin  = "10";
+GPIO6.associatedPins[1].initialValue = "SET";
+
+GPIO7.$name                         = "GRAY_A";
+GPIO7.port                          = "PORTA";
+GPIO7.associatedPins.create(2);
+GPIO7.associatedPins[0].$name       = "R1";
+GPIO7.associatedPins[0].assignedPin = "12";
+GPIO7.associatedPins[0].direction   = "INPUT";
+GPIO7.associatedPins[1].$name       = "L1";
+GPIO7.associatedPins[1].assignedPin = "25";
+GPIO7.associatedPins[1].direction   = "INPUT";
+
+GPIO8.$name                         = "GRAY_B";
+GPIO8.port                          = "PORTB";
+GPIO8.associatedPins.create(6);
+GPIO8.associatedPins[0].$name       = "L2";
+GPIO8.associatedPins[0].direction   = "INPUT";
+GPIO8.associatedPins[0].assignedPin = "25";
+GPIO8.associatedPins[1].$name       = "L3";
+GPIO8.associatedPins[1].direction   = "INPUT";
+GPIO8.associatedPins[1].assignedPin = "26";
+GPIO8.associatedPins[2].$name       = "L4";
+GPIO8.associatedPins[2].direction   = "INPUT";
+GPIO8.associatedPins[2].assignedPin = "27";
+GPIO8.associatedPins[3].$name       = "R4";
+GPIO8.associatedPins[3].direction   = "INPUT";
+GPIO8.associatedPins[3].assignedPin = "14";
+GPIO8.associatedPins[4].$name       = "R3";
+GPIO8.associatedPins[4].direction   = "INPUT";
+GPIO8.associatedPins[4].assignedPin = "15";
+GPIO8.associatedPins[5].$name       = "R2";
+GPIO8.associatedPins[5].direction   = "INPUT";
+GPIO8.associatedPins[5].assignedPin = "16";
+
+I2C1.$name                             = "I2C_OLED";
+I2C1.basicEnableController             = true;
+I2C1.intController                     = ["ARBITRATION_LOST","NACK","RXFIFO_TRIGGER","RX_DONE","TX_DONE"];
+I2C1.interruptPriority                 = "3";
+I2C1.peripheral.$assign                = "I2C1";
+I2C1.peripheral.sdaPin.$assign         = "PA16";
+I2C1.peripheral.sclPin.$assign         = "PA15";
+I2C1.sdaPinConfig.$name                = "ti_driverlib_gpio_GPIOPinGeneric0";
+I2C1.sdaPinConfig.hideOutputInversion  = scripting.forceWrite(false);
+I2C1.sdaPinConfig.onlyInternalResistor = scripting.forceWrite(false);
+I2C1.sdaPinConfig.passedPeripheralType = scripting.forceWrite("Digital");
+I2C1.sclPinConfig.$name                = "ti_driverlib_gpio_GPIOPinGeneric1";
+I2C1.sclPinConfig.hideOutputInversion  = scripting.forceWrite(false);
+I2C1.sclPinConfig.onlyInternalResistor = scripting.forceWrite(false);
+I2C1.sclPinConfig.passedPeripheralType = scripting.forceWrite("Digital");
+
+PWM1.$name                              = "MOTO";
+PWM1.timerStartTimer                    = true;
+PWM1.pwmMode                            = "EDGE_ALIGN_UP";
+PWM1.timerCount                         = 1600;
+PWM1.clockDivider                       = 4;
+PWM1.peripheral.$assign                 = "TIMG6";
+PWM1.peripheral.ccp0Pin.$assign         = "PA29";
+PWM1.peripheral.ccp1Pin.$assign         = "PA30";
+PWM1.PWM_CHANNEL_0.$name                = "ti_driverlib_pwm_PWMTimerCC0";
+PWM1.PWM_CHANNEL_1.$name                = "ti_driverlib_pwm_PWMTimerCC1";
+PWM1.ccp0PinConfig.direction            = scripting.forceWrite("OUTPUT");
+PWM1.ccp0PinConfig.hideOutputInversion  = scripting.forceWrite(false);
+PWM1.ccp0PinConfig.onlyInternalResistor = scripting.forceWrite(false);
+PWM1.ccp0PinConfig.passedPeripheralType = scripting.forceWrite("Digital");
+PWM1.ccp0PinConfig.$name                = "ti_driverlib_gpio_GPIOPinGeneric4";
+PWM1.ccp1PinConfig.direction            = scripting.forceWrite("OUTPUT");
+PWM1.ccp1PinConfig.hideOutputInversion  = scripting.forceWrite(false);
+PWM1.ccp1PinConfig.onlyInternalResistor = scripting.forceWrite(false);
+PWM1.ccp1PinConfig.passedPeripheralType = scripting.forceWrite("Digital");
+PWM1.ccp1PinConfig.$name                = "ti_driverlib_gpio_GPIOPinGeneric5";
+
+QEI1.$name                              = "QEI_A";
+QEI1.timerStartTimer                    = true;
+QEI1.clockDivider                       = 4;
+QEI1.peripheral.$assign                 = "TIMG8";
+QEI1.peripheral.ccp0Pin.$assign         = "PA26";
+QEI1.peripheral.ccp1Pin.$assign         = "PA27";
+QEI1.ccp0PinConfig.hideOutputInversion  = scripting.forceWrite(false);
+QEI1.ccp0PinConfig.onlyInternalResistor = scripting.forceWrite(false);
+QEI1.ccp0PinConfig.passedPeripheralType = scripting.forceWrite("Digital");
+QEI1.ccp0PinConfig.$name                = "ti_driverlib_gpio_GPIOPinGeneric6";
+QEI1.ccp1PinConfig.hideOutputInversion  = scripting.forceWrite(false);
+QEI1.ccp1PinConfig.onlyInternalResistor = scripting.forceWrite(false);
+QEI1.ccp1PinConfig.passedPeripheralType = scripting.forceWrite("Digital");
+QEI1.ccp1PinConfig.$name                = "ti_driverlib_gpio_GPIOPinGeneric7";
+
+QEI2.$name                              = "QEI_B";
+QEI2.timerStartTimer                    = true;
+QEI2.clockDivider                       = 4;
+QEI2.peripheral.$assign                 = "TIMG9";
+QEI2.peripheral.ccp0Pin.$assign         = "PB7";
+QEI2.peripheral.ccp1Pin.$assign         = "PB9";
+QEI2.ccp0PinConfig.hideOutputInversion  = scripting.forceWrite(false);
+QEI2.ccp0PinConfig.onlyInternalResistor = scripting.forceWrite(false);
+QEI2.ccp0PinConfig.passedPeripheralType = scripting.forceWrite("Digital");
+QEI2.ccp0PinConfig.$name                = "ti_driverlib_gpio_GPIOPinGeneric8";
+QEI2.ccp1PinConfig.hideOutputInversion  = scripting.forceWrite(false);
+QEI2.ccp1PinConfig.onlyInternalResistor = scripting.forceWrite(false);
+QEI2.ccp1PinConfig.passedPeripheralType = scripting.forceWrite("Digital");
+QEI2.ccp1PinConfig.$name                = "ti_driverlib_gpio_GPIOPinGeneric9";
+
+SYSCTL.forceDefaultClkConfig = true;
+SYSCTL.clockTreeEn           = true;
+
+TIMER1.$name              = "TIMG_12";
+TIMER1.timerPeriod        = "10 ms";
+TIMER1.timerStartTimer    = true;
+TIMER1.interrupts         = ["ZERO"];
+TIMER1.timerMode          = "PERIODIC";
+TIMER1.timerClkDiv        = 8;
+TIMER1.interruptPriority  = "2";
+TIMER1.peripheral.$assign = "TIMG12";
+
+TIMER2.timerMode          = "PERIODIC";
+TIMER2.timerClkDiv        = 8;
+TIMER2.interrupts         = ["ZERO"];
+TIMER2.timerStartTimer    = true;
+TIMER2.timerPeriod        = "10ms";
+TIMER2.$name              = "TIMG_14";
+TIMER2.interruptPriority  = "3";
+TIMER2.peripheral.$assign = "TIMG14";
+
+TIMER3.timerStartTimer    = true;
+TIMER3.timerMode          = "PERIODIC";
+TIMER3.interrupts         = ["ZERO"];
+TIMER3.$name              = "TIMG_7";
+TIMER3.timerPeriod        = "10ms";
+TIMER3.timerClkDiv        = 8;
+TIMER3.timerClkPrescale   = 10;
+TIMER3.interruptPriority  = "3";
+TIMER3.peripheral.$assign = "TIMG7";
+
+UART1.$name                    = "UART_0";
+UART1.targetBaudRate           = 115200;
+UART1.uartClkSrc               = "MFCLK";
+UART1.enabledInterrupts        = ["RX"];
+UART1.interruptPriority        = "1";
+UART1.peripheral.rxPin.$assign = "PA11";
+UART1.peripheral.txPin.$assign = "PA10";
+UART1.txPinConfig.$name        = "ti_driverlib_gpio_GPIOPinGeneric2";
+UART1.rxPinConfig.$name        = "ti_driverlib_gpio_GPIOPinGeneric3";
+
+UART2.$name                            = "UART_3";
+UART2.targetBaudRate                   = 115200;
+UART2.enabledInterrupts                = ["RX","TX"];
+UART2.uartClkSrc                       = "MFCLK";
+UART2.interruptPriority                = "0";
+UART2.peripheral.$assign               = "UART3";
+UART2.peripheral.rxPin.$assign         = "PB3";
+UART2.peripheral.txPin.$assign         = "PB2";
+UART2.txPinConfig.$name                = "ti_driverlib_gpio_GPIOPinGeneric10";
+UART2.txPinConfig.direction            = scripting.forceWrite("OUTPUT");
+UART2.txPinConfig.hideOutputInversion  = scripting.forceWrite(false);
+UART2.txPinConfig.onlyInternalResistor = scripting.forceWrite(false);
+UART2.txPinConfig.passedPeripheralType = scripting.forceWrite("Digital");
+UART2.rxPinConfig.$name                = "ti_driverlib_gpio_GPIOPinGeneric11";
+UART2.rxPinConfig.hideOutputInversion  = scripting.forceWrite(false);
+UART2.rxPinConfig.onlyInternalResistor = scripting.forceWrite(false);
+UART2.rxPinConfig.passedPeripheralType = scripting.forceWrite("Digital");
+
+UART3.$name                            = "UART_4";
+UART3.targetBaudRate                   = 115200;
+UART3.enabledInterrupts                = ["RX","TX"];
+UART3.uartClkSrc                       = "MFCLK";
+UART3.interruptPriority                = "1";
+UART3.peripheral.$assign               = "UART4";
+UART3.txPinConfig.$name                = "ti_driverlib_gpio_GPIOPinGeneric12";
+UART3.txPinConfig.direction            = scripting.forceWrite("OUTPUT");
+UART3.txPinConfig.hideOutputInversion  = scripting.forceWrite(false);
+UART3.txPinConfig.onlyInternalResistor = scripting.forceWrite(false);
+UART3.txPinConfig.passedPeripheralType = scripting.forceWrite("Digital");
+UART3.rxPinConfig.$name                = "ti_driverlib_gpio_GPIOPinGeneric13";
+UART3.rxPinConfig.hideOutputInversion  = scripting.forceWrite(false);
+UART3.rxPinConfig.onlyInternalResistor = scripting.forceWrite(false);
+UART3.rxPinConfig.passedPeripheralType = scripting.forceWrite("Digital");
+
+UART4.$name                            = "UART_1";
+UART4.uartClkSrc                       = "MFCLK";
+UART4.targetBaudRate                   = 115200;
+UART4.enabledInterrupts                = ["RX","TX"];
+UART4.peripheral.rxPin.$assign         = "PA9";
+UART4.peripheral.txPin.$assign         = "PA8";
+UART4.txPinConfig.direction            = scripting.forceWrite("OUTPUT");
+UART4.txPinConfig.hideOutputInversion  = scripting.forceWrite(false);
+UART4.txPinConfig.onlyInternalResistor = scripting.forceWrite(false);
+UART4.txPinConfig.passedPeripheralType = scripting.forceWrite("Digital");
+UART4.txPinConfig.$name                = "ti_driverlib_gpio_GPIOPinGeneric15";
+UART4.rxPinConfig.hideOutputInversion  = scripting.forceWrite(false);
+UART4.rxPinConfig.onlyInternalResistor = scripting.forceWrite(false);
+UART4.rxPinConfig.passedPeripheralType = scripting.forceWrite("Digital");
+UART4.rxPinConfig.$name                = "ti_driverlib_gpio_GPIOPinGeneric16";
+
+UART5.$name                            = "UART_7";
+UART5.uartClkSrc                       = "MFCLK";
+UART5.enabledInterrupts                = ["RX"];
+UART5.targetBaudRate                   = 115200;
+UART5.interruptPriority                = "0";
+UART5.peripheral.$assign               = "UART7";
+UART5.peripheral.rxPin.$assign         = "PA24";
+UART5.peripheral.txPin.$assign         = "PA23";
+UART5.txPinConfig.direction            = scripting.forceWrite("OUTPUT");
+UART5.txPinConfig.hideOutputInversion  = scripting.forceWrite(false);
+UART5.txPinConfig.onlyInternalResistor = scripting.forceWrite(false);
+UART5.txPinConfig.passedPeripheralType = scripting.forceWrite("Digital");
+UART5.txPinConfig.$name                = "ti_driverlib_gpio_GPIOPinGeneric19";
+UART5.rxPinConfig.hideOutputInversion  = scripting.forceWrite(false);
+UART5.rxPinConfig.onlyInternalResistor = scripting.forceWrite(false);
+UART5.rxPinConfig.passedPeripheralType = scripting.forceWrite("Digital");
+UART5.rxPinConfig.$name                = "ti_driverlib_gpio_GPIOPinGeneric20";
+
+UART6.$name                            = "UART_5";
+UART6.targetBaudRate                   = 115200;
+UART6.enabledInterrupts                = ["RX"];
+UART6.uartClkSrc                       = "MFCLK";
+UART6.interruptPriority                = "0";
+UART6.txPinConfig.$name                = "ti_driverlib_gpio_GPIOPinGeneric14";
+UART6.txPinConfig.direction            = scripting.forceWrite("OUTPUT");
+UART6.txPinConfig.hideOutputInversion  = scripting.forceWrite(false);
+UART6.txPinConfig.onlyInternalResistor = scripting.forceWrite(false);
+UART6.txPinConfig.passedPeripheralType = scripting.forceWrite("Digital");
+UART6.rxPinConfig.$name                = "ti_driverlib_gpio_GPIOPinGeneric17";
+UART6.rxPinConfig.hideOutputInversion  = scripting.forceWrite(false);
+UART6.rxPinConfig.onlyInternalResistor = scripting.forceWrite(false);
+UART6.rxPinConfig.passedPeripheralType = scripting.forceWrite("Digital");
+
+/**
+ * Pinmux solution for unlocked pins/peripherals. This ensures that minor changes to the automatic solver in a future
+ * version of the tool will not impact the pinmux you originally saw.  These lines can be completely deleted in order to
+ * re-solve from scratch.
+ */
+GPIO1.associatedPins[0].pin.$suggestSolution = "PB8";
+Board.peripheral.$suggestSolution            = "DEBUGSS";
+Board.peripheral.swclkPin.$suggestSolution   = "PA20";
+Board.peripheral.swdioPin.$suggestSolution   = "PA19";
+GPIO3.associatedPins[0].pin.$suggestSolution = "PB6";
+GPIO4.associatedPins[0].pin.$suggestSolution = "PA21";
+GPIO5.associatedPins[0].pin.$suggestSolution = "PB12";
+GPIO5.associatedPins[1].pin.$suggestSolution = "PB13";
+GPIO6.associatedPins[0].pin.$suggestSolution = "PB11";
+GPIO6.associatedPins[1].pin.$suggestSolution = "PB10";
+GPIO7.associatedPins[0].pin.$suggestSolution = "PA12";
+GPIO7.associatedPins[1].pin.$suggestSolution = "PA25";
+GPIO8.associatedPins[0].pin.$suggestSolution = "PB25";
+GPIO8.associatedPins[1].pin.$suggestSolution = "PB26";
+GPIO8.associatedPins[2].pin.$suggestSolution = "PB27";
+GPIO8.associatedPins[3].pin.$suggestSolution = "PB14";
+GPIO8.associatedPins[4].pin.$suggestSolution = "PB15";
+GPIO8.associatedPins[5].pin.$suggestSolution = "PB16";
+UART1.peripheral.$suggestSolution            = "UART0";
+UART3.peripheral.rxPin.$suggestSolution      = "PB18";
+UART3.peripheral.txPin.$suggestSolution      = "PB17";
+UART4.peripheral.$suggestSolution            = "UART1";
+UART6.peripheral.$suggestSolution            = "UART5";
+UART6.peripheral.rxPin.$suggestSolution      = "PA0";
+UART6.peripheral.txPin.$suggestSolution      = "PA1";
