@@ -6,3 +6,4 @@ Primary changed fields:
 - vision/: retained MaixCAM2 YOLO11/RTSP/USART4 source and MUD descriptor; excluded model binaries and device credentials
 - docs/: added reproducibility, protocol, constraints, and result-summary documentation
 - audit/: added diff record, verification record, and executable rollback script
+Public GitHub repository: https://github.com/SakuraHop/2026-nuedc-h-balanced-ball-vehicle

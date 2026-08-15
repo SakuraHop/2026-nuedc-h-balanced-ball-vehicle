@@ -11,3 +11,4 @@
 + added README, MIT license, protocol/build/constraint documentation
 + added static verification and rollback tooling
 - no model binaries, datasets, report PDF, problem PDF, credentials, network passwords, or local source snapshots are tracked
++ published remote: https://github.com/SakuraHop/2026-nuedc-h-balanced-ball-vehicle

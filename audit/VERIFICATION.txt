@@ -47,3 +47,19 @@ MODIFIED_HYGIENE_OK generated_files=0 credential_patterns=0 scanned_text_files=4
 MODIFIED_PASS
 Exit status: 0
 Restored behavior/status: marker absent after rollback; git status --porcelain returned empty; modified static check passed.
+
+PUBLISH
+Remote: https://github.com/SakuraHop/2026-nuedc-h-balanced-ball-vehicle.git
+Branch: main
+Command: git remote set-url origin https://github.com/SakuraHop/2026-nuedc-h-balanced-ball-vehicle.git
+Command: git -c http.extraHeader=<ephemeral authorization header> push -u origin main
+Literal output:
+branch 'main' set up to track 'origin/main'.
+To https://github.com/SakuraHop/2026-nuedc-h-balanced-ball-vehicle.git
+ * [new branch]      main -> main
+Exit status: 0
+Verification command: git -C <repository> ls-remote origin refs/heads/main
+Literal output:
+5fffe521c3fe135d911e1e82781c889af37dfefc	refs/heads/main
+Exit status: 0
+Remote status: public repository created; origin/main equals the pushed local commit.
