@@ -39,6 +39,18 @@ def verify_baseline(source: Path) -> list[str]:
     ]
 
 
+def verify_jpeg(source: Path, relative: str) -> None:
+    path = source / relative
+    require(path.read_bytes()[:2] == b"\xff\xd8", f"invalid JPEG asset: {relative}")
+    require(path.stat().st_size > 10_000, f"JPEG asset is unexpectedly small: {relative}")
+
+
+def verify_pdf(source: Path, relative: str) -> None:
+    path = source / relative
+    require(path.read_bytes()[:5] == b"%PDF-", f"invalid PDF material: {relative}")
+    require(path.stat().st_size > 10_000, f"PDF material is unexpectedly small: {relative}")
+
+
 def verify_modified(source: Path) -> list[str]:
     required = [
         "README.md",
@@ -50,7 +62,15 @@ def verify_modified(source: Path) -> list[str]:
         "firmware/keil/bsp/vision/vision.c",
         "vision/steel_ball_vision_rtsp_uart4.py",
         "vision/models/steel_ball_yolo11n_2026-07-30_final_640x480.mud",
+        "docs/BUILD.md",
         "docs/uart4-protocol.md",
+        "docs/competition/problem-statement.pdf",
+        "docs/reports/design-report.pdf",
+        "media/README.md",
+        "media/photos/system-photo.jpg",
+        "media/renders/system-3d.jpg",
+        "media/pcb/main-control-board-3d.jpg",
+        "media/pcb/integrated-interface-board-3d.jpg",
         "audit/ROLLBACK.sh",
     ]
     for relative in required:
@@ -82,6 +102,19 @@ def verify_modified(source: Path) -> list[str]:
     require("model_type = yolo11" in mud and "type = detector" in mud,
             "YOLO11 model descriptor changed")
 
+    for relative in (
+        "media/photos/system-photo.jpg",
+        "media/renders/system-3d.jpg",
+        "media/pcb/main-control-board-3d.jpg",
+        "media/pcb/integrated-interface-board-3d.jpg",
+    ):
+        verify_jpeg(source, relative)
+    for relative in (
+        "docs/competition/problem-statement.pdf",
+        "docs/reports/design-report.pdf",
+    ):
+        verify_pdf(source, relative)
+
     prohibited_suffixes = {".o", ".d", ".axf", ".hex", ".map", ".lnp", ".dep", ".htm", ".axmodel", ".pt", ".onnx"}
     prohibited_names = {".uvoptx"}
     prohibited = []
@@ -111,11 +144,30 @@ def verify_modified(source: Path) -> list[str]:
             require(pattern.search(text) is None, f"credential-like string found: {posix(item.relative_to(source))}")
 
     readme = (source / "README.md").read_text(encoding="utf-8")
-    require("广东赛区省一等奖" in readme, "award statement missing from README")
+    required_readme_sections = (
+        "广东赛区 · 省一等奖",
+        "## 项目概览",
+        "## 竞赛任务",
+        "## 项目功能",
+        "## 系统架构",
+        "## 技术方案",
+        "## 通信协议",
+        "## 硬件配置",
+        "## 工程资料",
+        "## 实物展示",
+        "## 项目成果",
+        "media/photos/system-photo.jpg",
+        "docs/competition/problem-statement.pdf",
+        "docs/reports/design-report.pdf",
+    )
+    for section in required_readme_sections:
+        require(section in readme, f"README publication section missing: {section}")
+
     return [
-        "MODIFIED_LAYOUT_OK firmware=present vision=present docs=present",
+        "MODIFIED_LAYOUT_OK firmware=present vision=present docs=present media=present",
         "MODIFIED_PROTOCOL_OK request=A3B301C3 reply=A3B3<current_x><update_x><flag>00000000C3",
         "MODIFIED_PYTHON_OK compile=pass",
+        "MODIFIED_MATERIALS_OK pdfs=2 images=4",
         "MODIFIED_HYGIENE_OK generated_files=0 credential_patterns=0 scanned_text_files={}".format(scanned),
     ]
 

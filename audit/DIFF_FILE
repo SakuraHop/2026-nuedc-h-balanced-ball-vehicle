@@ -8,7 +8,8 @@
 + retained all C/H, SysConfig, startup, linker and Keil project source files
 + added vision/steel_ball_vision_rtsp_uart4.py
 + added vision/models/steel_ball_yolo11n_2026-07-30_final_640x480.mud
-+ added README, MIT license, protocol/build/constraint documentation
++ added README project homepage, build/architecture/protocol/constraint documentation, H-problem PDF and design-report PDF
++ added media/photos, media/renders and media/pcb presentation assets extracted from the supplied design report
 + added static verification and rollback tooling
-- no model binaries, datasets, report PDF, problem PDF, credentials, network passwords, or local source snapshots are tracked
+- no model binaries, datasets, credentials, network passwords, raw source snapshots, generated outputs or user IDE state are tracked
 + published remote: https://github.com/SakuraHop/2026-nuedc-h-balanced-ball-vehicle

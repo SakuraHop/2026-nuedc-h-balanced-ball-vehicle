@@ -2,8 +2,11 @@ Publication copy: this repository tree
 Changed branch: main
 Source archive SHA256: 6C558C38A949662100322CFD6A5B4DE26BA7BBE3DC522C6237CB044AA3EBC949
 Primary changed fields:
-- firmware/: retained source and SysConfig; excluded Keil generated outputs and per-user IDE files
-- vision/: retained MaixCAM2 YOLO11/RTSP/USART4 source and MUD descriptor; excluded model binaries and device credentials
-- docs/: added reproducibility, protocol, constraints, and result-summary documentation
-- audit/: added diff record, verification record, and executable rollback script
+- README.md: rebuilt the project homepage with the engineering-case-study structure used by the earlier 工科赛 repository
+- docs/: added BUILD.md and included the H-problem statement plus design report PDFs
+- media/: added report-derived real-system, mechanical-render and control-board images for the public project page
+- tools/verify_open_source_package.py: extended static checks to cover public materials, assets and required README sections
+- firmware/: retained the original source-only MSPM0 Keil tree; generated outputs and user IDE files remain excluded
+- vision/: retained MaixCAM2 YOLO11/RTSP/USART4 source and MUD descriptor; model binaries and device credentials remain excluded
+- audit/: updated package diff, verification record and executable rollback script
 Public GitHub repository: https://github.com/SakuraHop/2026-nuedc-h-balanced-ball-vehicle
