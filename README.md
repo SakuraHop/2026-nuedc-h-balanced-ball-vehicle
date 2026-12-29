@@ -241,6 +241,7 @@ flowchart TD
 │  ├─ photos/system-photo.jpg              # 实物图
 │  ├─ renders/system-3d.jpg                # 结构三维图
 │  └─ pcb/                                 # 控制板 / 接口板三维图
+├─ tools/build_keil.py                     # Keil 全量构建
 ├─ tools/verify_open_source_package.py     # 静态检查
 └─ audit/                                  # 差异、验证和回滚证据
 ```
@@ -258,11 +259,13 @@ cd 2026-nuedc-h-balanced-ball-vehicle
 
 ### 2. 主控端：Keil 工程
 
-1. 安装 Keil MDK、与实际芯片一致的 TI MSPM0 SDK 和 SysConfig 工具。
-2. 打开 [`firmware/keil/empty_LP_MSPM0G3519_nortos_keil.uvprojx`](firmware/keil/empty_LP_MSPM0G3519_nortos_keil.uvprojx)。
-3. 先处理上文的 **G3219 / G3519 型号差异**：以实际 PCB 的 MCU 为准重建或修正工程配置。
-4. 核对 SDK 包路径、`firmware/empty.syscfg`、时钟、串口与 GPIO 映射。
-5. 编译下载后，依次完成电机方向、传感器零偏、灰度阈值、视觉坐标、任务状态和 PID 参数的实机标定。
+按[构建说明](docs/BUILD.md)安装 Keil MDK、芯片支持包和 MSPM0 SDK。在 Windows 下从仓库根目录运行以下命令，或直接打开 [Keil 工程](firmware/keil/empty_LP_MSPM0G3519_nortos_keil.uvprojx) 执行 Rebuild。
+
+```powershell
+python tools/build_keil.py
+```
+
+脚本将编译日志和固件输出到 `.audit/keil/`。当前编译目标为 **MSPM0G3519**。烧录前请先核对上文的 **G3219 / G3519 型号差异**、时钟、串口与 GPIO 映射。
 
 ### 3. 视觉端：MaixCAM2
 

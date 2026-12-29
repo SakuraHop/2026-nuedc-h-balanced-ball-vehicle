@@ -55,7 +55,7 @@
           <CreateHexFile>1</CreateHexFile>
           <DebugInformation>1</DebugInformation>
           <BrowseInformation>1</BrowseInformation>
-          <ListingPath>.\</ListingPath>
+          <ListingPath>.\Objects\</ListingPath>
           <HexFormatSelection>1</HexFormatSelection>
           <Merge32K>0</Merge32K>
           <CreateBatchFile>0</CreateBatchFile>
@@ -70,9 +70,9 @@
             <nStopU2X>0</nStopU2X>
           </BeforeCompile>
           <BeforeMake>
-            <RunUserProg1>1</RunUserProg1>
+            <RunUserProg1>0</RunUserProg1>
             <RunUserProg2>0</RunUserProg2>
-            <UserProg1Name>cmd.exe /C "$P../../../../tools/keil/syscfg.bat '$P' empty.syscfg"</UserProg1Name>
+            <UserProg1Name></UserProg1Name>
             <UserProg2Name></UserProg2Name>
             <UserProg1Dos16Mode>0</UserProg1Dos16Mode>
             <UserProg2Dos16Mode>0</UserProg2Dos16Mode>
@@ -340,7 +340,7 @@
               <MiscControls></MiscControls>
               <Define>__MSPM0G3519__</Define>
               <Undefine></Undefine>
-              <IncludePath>..\..\..\..\source\third_party\CMSIS\Core\Include;..\..\..\..\source;..\..\empty;.\systeam\delay;.\bsp\oled;.\bsp\key;.\systeam\sys;.\systeam\uart0;.\bsp\moto;.\bsp\gray;.\bsp\imu;.\bsp\vision;.\bsp\bldc;.\bsp\jy61p</IncludePath>
+              <IncludePath>..;..\..\..\..\sdk\mspm0-sdk\mspm0_sdk_2_10_00_04\source\third_party\CMSIS\Core\Include;..\..\..\..\sdk\mspm0-sdk\mspm0_sdk_2_10_00_04\source;.\systeam\delay;.\bsp\oled;.\bsp\key;.\systeam\sys;.\systeam\uart0;.\bsp\moto;.\bsp\gray;.\bsp\imu;.\bsp\vision;.\bsp\bldc;.\bsp\jy61p</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -374,7 +374,7 @@
             <ScatterFile>./mspm0g3519.sct</ScatterFile>
             <IncludeLibs></IncludeLibs>
             <IncludeLibsPath></IncludeLibsPath>
-            <Misc>../../../../source/ti/driverlib/lib/keil/m0p/mspm0gx51x/driverlib.a</Misc>
+            <Misc>"../../../../sdk/mspm0-sdk/mspm0_sdk_2_10_00_04/source/ti/driverlib/lib/keil/m0p/mspm0gx51x/driverlib.a"</Misc>
             <LinkerInputFile></LinkerInputFile>
             <DisabledWarnings></DisabledWarnings>
           </LDads>

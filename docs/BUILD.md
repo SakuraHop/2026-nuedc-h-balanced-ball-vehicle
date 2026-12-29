@@ -14,11 +14,32 @@
 
 ## 1. 构建主控端
 
-1. 安装 Keil MDK、目标 MCU 对应的 TI MSPM0 SDK 及 SysConfig。
-2. 依据真实 MCU 创建或修正工程目标；不要仅因仓库里的项目名称为 `MSPM0G3519` 就将其下载到不同型号芯片。
-3. 打开 `firmware/keil/empty_LP_MSPM0G3519_nortos_keil.uvprojx`，修正 SDK 包路径。
-4. 检查 `firmware/empty.syscfg` 生成结果与工程中 `ti_msp_dl_config.c/.h` 的一致性。
-5. 全量编译后，先在不挂载钢球的情况下检查按键、OLED、IMU、灰度、UART 和电机方向。
+已在 Windows 上用 Keil MDK 5.43、Arm Compiler 6.24、`TexasInstruments.MSPM0GX51X_DFP` 1.0.0 和 MSPM0 SDK 2.10.00.04 全量编译并链接 `MSPM0G3519` 目标，结果为 0 个错误、0 个警告。
+
+### 命令行构建
+
+若仓库路径包含中文，建议用脚本构建，避免 µVision 打开工程时退出。安装上述工具后，在仓库根目录用 Python 3 运行。若安装位置不同，用第二条命令指定实际路径。
+
+```powershell
+python tools/build_keil.py
+python tools/build_keil.py --sdk "C:\ti\mspm0_sdk_2_10_00_04" --uv4 "C:\Keil_v5\UV4\UV4.exe"
+```
+
+脚本默认从 `PATH` 或 `%LOCALAPPDATA%\Keil_v5\UV4` 查找 `UV4.exe`。SDK 默认目录见下文。脚本把当前固件复制到临时目录，仅在副本中替换 SDK 路径，然后调用 µVision 全量重建。请让 Windows 的 `TEMP` 指向可写的英文路径。成功后，`.audit/keil/` 中会有 HEX、AXF、MAP 和 `build.log`。失败时保留上一次成功的产物。
+
+### 在 µVision 中构建
+
+工程默认采用以下相对目录布局。使用其他布局时，可以选用上面的命令行参数，或在 µVision 的 **C/C++ → Include Paths** 和 **Linker → Misc Controls** 中同时修改 SDK 路径。
+
+```text
+workspace/
+├─ projects/2026-nuedc-h-balanced-ball-vehicle/firmware/keil/
+└─ sdk/mspm0-sdk/mspm0_sdk_2_10_00_04/
+```
+
+打开 `firmware/keil/empty_LP_MSPM0G3519_nortos_keil.uvprojx`，执行 **Rebuild**。工程直接使用已提交的 `firmware/ti_msp_dl_config.c` 和 `.h`，产物写入 `firmware/keil/Objects/`。修改 `firmware/empty.syscfg` 后，需用 TI SysConfig 重新生成这两个文件，并核对芯片、引脚和时钟配置。
+
+**烧录前**请核对实物 MCU。设计报告中的 G3219 与本次编译的 G3519 目标有差异。确认硬件匹配后，先在不挂载钢球的情况下检查按键、OLED、IMU、灰度、UART 和电机方向。
 
 源文件分工：
 
@@ -75,7 +96,7 @@ A3 B3 | CURRENT_X_L CURRENT_X_H | UPDATE_X_L UPDATE_X_H | FLAG | 00 00 00 00 | C
 
 ## 5. 仓库级静态验证
 
-在仓库根目录运行：
+在仓库根目录运行。发布包检查会拒绝 `firmware/keil/Objects/` 中的编译产物。若已用 µVision 直接构建，请在干净的检出目录中检查发布包。
 
 ```powershell
 python tools/verify_open_source_package.py --source . --mode modified

@@ -1,5 +1,6 @@
 # Keil MDK user state and generated binaries
 firmware/keil/Objects/
+.audit/keil/
 firmware/**/*.uvoptx
 firmware/**/*.uvguix.*
 firmware/**/*.{axf,hex,map,lnp,dep,htm,o,d}

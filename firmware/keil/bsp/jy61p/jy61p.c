@@ -248,7 +248,7 @@ float PID_ball_x(float target, float ball_x)
     float kd_use = BALL_ANGLE_KD;
 
     /* ★ 快到目标时提前刹车：进入25像素制动区 */
-    if (fabsf(error) < 35 .0f)
+    if (fabsf(error) < 35.0f)
     {
         kp_use = BALL_ANGLE_KP * 0.5f;      // 推力降到20%，不让球继续加速
         kd_use = BALL_ANGLE_KD * 4.0f;      // 阻尼×3，强力刹车
