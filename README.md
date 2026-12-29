@@ -237,6 +237,7 @@ flowchart TD
 │  ├─ uart4-protocol.md                    # 通信字段定义
 │  └─ known-constraints.md                 # 已知约束
 ├─ media/
+│  ├─ demo-overhead.mp4                    # MaixCAM2 俯视实测视频
 │  ├─ photos/system-photo.jpg              # 实物图
 │  ├─ renders/system-3d.jpg                # 结构三维图
 │  └─ pcb/                                 # 控制板 / 接口板三维图
@@ -310,6 +311,10 @@ python tools/verify_open_source_package.py --source . --mode modified
 </table>
 
 图片来自随仓库提供的参赛设计报告；原始说明和完整图文见 [设计报告 PDF](docs/reports/design-report.pdf)。
+
+### 实测视频
+
+- 车载平衡滚球俯视实测录像（57 秒）：[`media/demo-overhead.mp4`](media/demo-overhead.mp4)
 
 ---
 

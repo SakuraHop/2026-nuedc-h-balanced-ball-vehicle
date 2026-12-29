@@ -1,5 +1,6 @@
 # 展示素材说明
 
+- `demo-overhead.mp4`：车载平衡滚球俯视实测录像（H.264 编码，便于浏览器直接播放）；
 - `photos/system-photo.jpg`：整机实物图；
 - `renders/system-3d.jpg`：整机结构三维图；
 - `pcb/main-control-board-3d.jpg`：主控板三维图；
