@@ -314,7 +314,9 @@ python tools/verify_open_source_package.py --source . --mode modified
 
 ### 实测视频
 
-- 车载平衡滚球俯视实测录像（57 秒）：[`media/demo-overhead.mp4`](media/demo-overhead.mp4)
+车载平衡滚球俯视实测录像（57 秒，支持页面内直接播放；原文件见 [`media/demo-overhead.mp4`](media/demo-overhead.mp4)）：
+
+https://github.com/user-attachments/assets/c980ae4f-9108-45bd-bf75-46e8ce2ffc9d
 
 ---
 
