@@ -37,25 +37,24 @@
 #define MOTO_B_SPEED_I_MAX                           450.0f    // 积分限幅
 #define MOTO_B_SPEED_OUT_MAX                         450.0f    // PWM限幅
 
-float Velocity_A=0,Velocity_B=0;                            //电机实际速度
-float Total_Distance_A=0,Total_Distance_B=0;                //电机实际位置
-float distance_key=0;                                       //电机实际位置计数开关
-uint8_t pid_moto_A_distance_reset=0,pid_moto_A_speed_reset=0;//电机A位置和速度PID复位
-uint8_t pid_moto_B_distance_reset=0,pid_moto_B_speed_reset=0;//电机B位置和速度PID复位
+volatile float Velocity_A=0,Velocity_B=0;                            //电机实际速度
+volatile float Total_Distance_A=0,Total_Distance_B=0;                //电机实际位置
+volatile float distance_key=0;                                       //电机实际位置计数开关
+volatile uint8_t pid_moto_A_distance_reset=0,pid_moto_A_speed_reset=0;//电机A位置和速度PID复位
+volatile uint8_t pid_moto_B_distance_reset=0,pid_moto_B_speed_reset=0;//电机B位置和速度PID复位
 
 /************************************************************************************
 直流电机PWM赋值绝对值函数
 ************************************************************************************/
-int moto_abs(int m)
+#define MOTOR_PWM_MAX 1599  /* 1600 timer counts per PWM period. */
+
+static int moto_abs(int32_t value)
 {
-	int n;
-	n=m>0?m:(-m);
-	return n;
+    if (value > MOTOR_PWM_MAX || value < -MOTOR_PWM_MAX) return MOTOR_PWM_MAX;
+    return value < 0 ? -value : value;
 }
-/************************************************************************************
-直流电机PWM/方向控制
-************************************************************************************/
-void moto_control(int speed_A,int speed_B)
+
+void moto_control(int32_t speed_A,int32_t speed_B)
 {
       if(speed_A>0)
       {
@@ -86,14 +85,14 @@ void moto_control(int speed_A,int speed_B)
 ************************************************************************************/
 void get_distance_velocity(void)
 {
-    uint32_t rawA = DL_Timer_getTimerCount(QEI_A_INST);
-    uint32_t rawB = DL_Timer_getTimerCount(QEI_B_INST);
-
-    DL_Timer_setTimerCount(QEI_A_INST, 0);
-    DL_Timer_setTimerCount(QEI_B_INST, 0);
-
-    int16_t qei_A_speed = (int16_t)rawA;
-    int16_t qei_B_speed = (int16_t)rawB;
+    /* Read free-running 16-bit counters. Clearing after a read lost intervening edges. */
+    static uint16_t last_a, last_b;
+    uint16_t raw_a = (uint16_t)DL_Timer_getTimerCount(QEI_A_INST);
+    uint16_t raw_b = (uint16_t)DL_Timer_getTimerCount(QEI_B_INST);
+    int16_t qei_A_speed = (int16_t)(uint16_t)(raw_a - last_a);
+    int16_t qei_B_speed = (int16_t)(uint16_t)(raw_b - last_b);
+    last_a = raw_a;
+    last_b = raw_b;
 
     float Rotation_Speed_A = ((float)qei_A_speed * Control_Frequency) / (EncoderMultiples * Reduction_Ratio * Encoder_precision);
     float Rotation_Speed_B = ((float)qei_B_speed * Control_Frequency) / (EncoderMultiples * Reduction_Ratio * Encoder_precision);
@@ -228,6 +227,7 @@ int PID_moto_A_speed(float target, float moto_A_speed)
     /******************** 1. P ********************/
     error = target - moto_A_speed;
     /******************** 2. I ********************/
+    float previous = integral;
     integral += error;
     if (integral >  MOTO_A_SPEED_I_MAX) integral =  MOTO_A_SPEED_I_MAX;
     if (integral < -MOTO_A_SPEED_I_MAX) integral = -MOTO_A_SPEED_I_MAX;
@@ -240,7 +240,7 @@ int PID_moto_A_speed(float target, float moto_A_speed)
     bool overlimit_neg = (output < -MOTO_A_SPEED_OUT_MAX) && (error < 0);
     if (overlimit_pos || overlimit_neg)
     {
-        integral -= error;
+        integral = previous;
     }
     /******************** 5. 输出限幅 ********************/
     if (output >  MOTO_A_SPEED_OUT_MAX) output =  MOTO_A_SPEED_OUT_MAX;
@@ -254,7 +254,6 @@ int PID_moto_A_speed(float target, float moto_A_speed)
 int PID_moto_B_speed(float target, float moto_B_speed)
 {
     static float integral = 0.0f;
-    static float target_ramp = 0.0f;
     /******************** 复位处理（加在这里） ********************/
     if(pid_moto_B_speed_reset)
     {
@@ -267,6 +266,7 @@ int PID_moto_B_speed(float target, float moto_B_speed)
     /******************** 1. P ********************/
     error = target - moto_B_speed;
     /******************** 2. I ********************/
+    float previous = integral;
     integral += error;
     if (integral >  MOTO_B_SPEED_I_MAX) integral =  MOTO_B_SPEED_I_MAX;
     if (integral < -MOTO_B_SPEED_I_MAX) integral = -MOTO_B_SPEED_I_MAX;
@@ -279,7 +279,7 @@ int PID_moto_B_speed(float target, float moto_B_speed)
     bool overlimit_neg = (output < -MOTO_B_SPEED_OUT_MAX) && (error < 0);
     if (overlimit_pos || overlimit_neg)
     {
-        integral -= error;
+        integral = previous;
     }
     /******************** 5. 输出限幅 ********************/
     if (output >  MOTO_B_SPEED_OUT_MAX) output =  MOTO_B_SPEED_OUT_MAX;

@@ -1,4 +1,6 @@
 #include "imu.h"
+#include "uart_tx.h"
+#include "wit_frame.h"
 
 /********************* 偏航角度环PD参数 **********************************/
 #define YAW_ANGLE_KP                     15.25f         // 比例参数
@@ -27,7 +29,7 @@ volatile float yaw_last = 0;
 /************************************************************************************
 YAW角度、角速度PID复位标志位
 ************************************************************************************/
-uint8_t pid_imu_angle_reset = 0,pid_imu_speed_reset = 0;
+volatile uint8_t pid_imu_angle_reset = 0,pid_imu_speed_reset = 0;
 /************************************************************************************
 HWT101复位校准指令
 ************************************************************************************/
@@ -38,85 +40,60 @@ uint8_t save_settings  []  = {0xFF, 0xAA, 0x00, 0x00, 0x00, 0x0D, 0x0A};//HWT101
 /************************************************************************************
 uart3发送端相关变量
 ************************************************************************************/
-static const uint8_t *tx_ptr3 = NULL;
-static uint8_t tx_idx3 = 0;
-static uint8_t tx_len3 = 0;
-static uint8_t tx_buf3[32];
+static UartTx tx3;
+
+static volatile uint8_t angle_age = IMU_EXPIRY_TICKS;
+static volatile uint8_t rate_age = IMU_EXPIRY_TICKS;
+static bool yaw_initialized;
 
 void yaw_init(void)
 {
+    uint32_t mask = __get_PRIMASK();
+    __disable_irq();
     yaw_last = yaw_real_angle;
+    yaw_initialized = angle_age < IMU_EXPIRY_TICKS;
     yaw_angle = 0;
+    __set_PRIMASK(mask);
 }
-/************************************************************************************
-HWT101数据解算获取
-************************************************************************************/
-uint8_t CalculateChecksum(uint8_t *data, uint16_t length, uint8_t type) 
+
+void yaw_tick(void)
 {
-    uint8_t checksum = 0;
-    for (uint16_t i = 0; i < length; i++)
-	{
-        checksum += data[i];
-    }
-    return checksum;
+    uint32_t mask = __get_PRIMASK();
+    __disable_irq();
+    wit_age(&angle_age);
+    wit_age(&rate_age);
+    __set_PRIMASK(mask);
 }
-void ParseAndPrintData(uint8_t *data, uint16_t length) 
+
+bool yaw_valid(void)
 {
-    if (length == 11)
-	{
-        uint8_t checksum = CalculateChecksum(data, length - 1, data[1]);
-        if (checksum != data[length - 1])
-		{
-            return;
-        }
-        if (data[0] == 0x55 && data[1] == 0x53)
-		{
-            uint8_t yaw_l = data[6];
-            uint8_t yaw_h = data[7];
-            int16_t yaw = (int16_t)((yaw_h << 8) | yaw_l);
-            yaw_real_angle = ((float)yaw / 32768.0f) * 180.0f;
+    return angle_age < IMU_EXPIRY_TICKS && rate_age < IMU_EXPIRY_TICKS;
+}
+
+static void receive_yaw(uint8_t byte)
+{
+    static WitFrame frame;
+    if (!wit_push(&frame, byte)) return;
+    if (frame.data[1] == 0x53) {
+        yaw_real_angle = wit_axis(&frame, 6, 180.0f);
+        if (yaw_initialized) {
             float delta = yaw_real_angle - yaw_last;
-            if (delta >  180.0f)  delta -= 360.0f;
-            if (delta < -180.0f)  delta += 360.0f;
+            if (delta >  180.0f) delta -= 360.0f;
+            if (delta < -180.0f) delta += 360.0f;
             yaw_angle += delta;
-            yaw_last   = yaw_real_angle;
         }
-		else if (data[0] == 0x55 && data[1] == 0x52)
-		{
-            uint8_t gyroz_l = data[6];
-            uint8_t gyroz_h = data[7];
-            int16_t gyroz = (int16_t)((gyroz_h << 8) | gyroz_l);
-            float omega = ((float)gyroz / 32768.0f) * 2000.0f;
-			if (omega > 2000.0f)
-			{
-				omega -= 4000.0f;
-			}
-			else if (omega < -2000.0f)
-			{
-				omega += 4000.0f;
-			}
-            yaw_omega = omega;
-        }
+        yaw_last = yaw_real_angle;
+        yaw_initialized = true;
+        angle_age = 0;
+    } else if (frame.data[1] == 0x52) {
+        yaw_omega = wit_axis(&frame, 6, 2000.0f);
+        rate_age = 0;
     }
 }
-/************************************************************************************
-串口3数据发送
-************************************************************************************/
+
 bool UART_3_SendCmd(const uint8_t *cmd, uint8_t len)
 {
-    if (tx_ptr3 != NULL)
-    {
-        return false;
-    }
-    if (len > sizeof(tx_buf3)) len = sizeof(tx_buf3);
-    memcpy(tx_buf3, cmd, len);
-    tx_ptr3 = tx_buf3;
-    tx_len3 = len;
-    tx_idx3 = 0;
-    DL_UART_Main_enableInterrupt(UART_3_INST, DL_UART_MAIN_INTERRUPT_TX);
-    DL_UART_Main_transmitData(UART_3_INST, tx_ptr3[0]);
-    tx_idx3 = 1;
-    return true;
+    return uart_start(UART_3_INST, &tx3, cmd, len);
 }
 /************************************************************************************
 复位HWT101
@@ -147,60 +124,14 @@ void align_HWT101(void)
 ************************************************************************************/
 void UART_3_INST_IRQHandler(void)
 {
-    static uint8_t rx_buffer[11];
-    static uint8_t rx_index = 0;
-    static uint8_t state = 0;
     switch (DL_UART_getPendingInterrupt(UART_3_INST))
     {
         case DL_UART_IIDX_RX:
-        {
-            uint8_t data = DL_UART_Main_receiveData(UART_3_INST);
-            if (state == 0)
-            {
-                if (data == 0x55)
-                {
-                    rx_buffer[0] = data;
-                    rx_index = 1;
-                    state = 1;
-                }
-            }
-            else if (state == 1)
-            {
-                rx_buffer[rx_index++] = data;
-                if (rx_index == 2 && rx_buffer[1] != 0x53 && rx_buffer[1] != 0x52)
-                {
-                    if (rx_buffer[1] == 0x55)
-                    {
-                        rx_index = 1;
-                    }
-                    else
-                    {
-                        state = 0;
-                        rx_index = 0;
-                    }
-                }
-                else if (rx_index == 11)
-                {
-                    ParseAndPrintData(rx_buffer, 11);
-                    rx_index = 0;
-                    state = 0;
-                }
-            }
+            receive_yaw(DL_UART_Main_receiveData(UART_3_INST));
             break;
-        }
         case DL_UART_IIDX_TX:
-        {
-            if (tx_ptr3 != NULL && tx_idx3 < tx_len3)
-            {
-                DL_UART_Main_transmitData(UART_3_INST, tx_ptr3[tx_idx3++]);
-                if (tx_idx3 >= tx_len3)
-                {
-                    tx_ptr3 = NULL;
-                    DL_UART_Main_disableInterrupt(UART_3_INST,DL_UART_MAIN_INTERRUPT_TX);
-                }
-            }
+            uart_continue(UART_3_INST, &tx3);
             break;
-        }
         default:
             break;
     }
@@ -276,6 +207,7 @@ int PID_imu_speed(float target, float imu_speed)
     /******************** 1. P ********************/
     error = target - imu_speed;
     /******************** 2. I ********************/
+    float previous = integral;
     integral += error;
     if (integral >  IMU_SPEED_I_MAX) integral =  IMU_SPEED_I_MAX;
     if (integral < -IMU_SPEED_I_MAX) integral = -IMU_SPEED_I_MAX;
@@ -288,7 +220,7 @@ int PID_imu_speed(float target, float imu_speed)
     bool overlimit_neg = (output < -IMU_SPEED_OUT_MAX) && (error < 0);
     if (overlimit_pos || overlimit_neg)
     {
-        integral -= error;
+        integral = previous;
     }
     /******************** 5. 输出限幅 ********************/
     if (output >  IMU_SPEED_OUT_MAX) output =  IMU_SPEED_OUT_MAX;

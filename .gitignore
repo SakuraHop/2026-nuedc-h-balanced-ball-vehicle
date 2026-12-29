@@ -3,7 +3,14 @@ firmware/keil/Objects/
 .audit/keil/
 firmware/**/*.uvoptx
 firmware/**/*.uvguix.*
-firmware/**/*.{axf,hex,map,lnp,dep,htm,o,d}
+firmware/**/*.axf
+firmware/**/*.hex
+firmware/**/*.map
+firmware/**/*.lnp
+firmware/**/*.dep
+firmware/**/*.htm
+firmware/**/*.o
+firmware/**/*.d
 
 # MaixCAM2 model binaries and runtime files
 vision/models/*.axmodel

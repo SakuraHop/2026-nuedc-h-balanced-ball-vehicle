@@ -1,104 +1,48 @@
 #include "key.h"
 
-int task=0,sure=0,shuiping=0;//任务序号，任务确认标志位
-float shuiping_angle=0;
-/************************************************************************************
-按键检测封装
-************************************************************************************/
-void key_detection(void)
+int task, sure;
+volatile float shuiping_angle;
+
+enum { PLUS, MINUS, CONFIRM, LEVEL, KEY_COUNT };
+static volatile uint8_t pending;
+static bool adjust_level;
+
+static void debounce(unsigned index, bool pressed)
 {
-    key_plus();
-    key_minus();
-    key_sure();
-}
-/************************************************************************************
-按键任务序号递增
-************************************************************************************/
-void key_plus(void)
-{
-    if (DL_GPIO_readPins(KEY_B_PORT, KEY_B_PLUS_PIN) == 0)
-    {
-        delay_ms(20);
-        if (DL_GPIO_readPins(KEY_B_PORT, KEY_B_PLUS_PIN) == 0)
-        {
-            while (DL_GPIO_readPins(KEY_B_PORT, KEY_B_PLUS_PIN) == 0);
-            delay_ms(20);
-            if (DL_GPIO_readPins(KEY_B_PORT, KEY_B_PLUS_PIN) != 0)
-            {
-                if(shuiping==1)
-                {
-                    shuiping_angle+=0.1;
-                }
-                if(shuiping==0)
-                {
-                    task++;
-                }
-            }
-        }
-    }
-}
-/************************************************************************************
-按键任务序号递减
-************************************************************************************/
-void key_minus(void)
-{
-    if (DL_GPIO_readPins(KEY_B_PORT, KEY_B_MINUS_PIN) == 0)
-    {
-        delay_ms(20);
-        if (DL_GPIO_readPins(KEY_B_PORT, KEY_B_MINUS_PIN) == 0)
-        {
-            while (DL_GPIO_readPins(KEY_B_PORT, KEY_B_MINUS_PIN) == 0);
-            delay_ms(20);
-            if (DL_GPIO_readPins(KEY_B_PORT, KEY_B_MINUS_PIN) != 0)
-            {
-                if(shuiping==1)
-                {
-                    shuiping_angle-=0.1;
-                }
-                if(shuiping==0)
-                {
-                    task--;
-                }
-            }
-        }
-    }
-}
-/************************************************************************************
-按键任务进行确认
-************************************************************************************/
-void key_sure(void)
-{
-    if (DL_GPIO_readPins(KEY_A_PORT, KEY_A_SURE_PIN) == 0)
-    {
-        delay_ms(20);
-        if (DL_GPIO_readPins(KEY_A_PORT, KEY_A_SURE_PIN) == 0)
-        {
-            while (DL_GPIO_readPins(KEY_A_PORT, KEY_A_SURE_PIN) == 0);
-            delay_ms(20);
-            if (DL_GPIO_readPins(KEY_A_PORT, KEY_A_SURE_PIN) != 0)
-            {
-                sure=1;
-            }
-        }
+    static uint8_t ticks[KEY_COUNT];
+    static bool down[KEY_COUNT];
+    if (pressed == down[index]) {
+        ticks[index] = 0;
+    } else if (++ticks[index] >= 3) {  /* three 10 ms samples span 20 ms */
+        down[index] = pressed;
+        ticks[index] = 0;
+        if (pressed) pending |= (uint8_t)(1U << index);
     }
 }
 
-/************************************************************************************
-按键任务进行确认
-************************************************************************************/
-void key_shuipingjiao(void)
+void key_tick(void)
 {
-    if (DL_GPIO_readPins(KEY_A_PORT, KEY_A_ANGLE_PIN) == 0)
-    {
-        delay_ms(20);
-        if (DL_GPIO_readPins(KEY_A_PORT, KEY_A_ANGLE_PIN) == 0)
-        {
-            while (DL_GPIO_readPins(KEY_A_PORT, KEY_A_ANGLE_PIN) == 0);
-            delay_ms(20);
-            if (DL_GPIO_readPins(KEY_A_PORT, KEY_A_ANGLE_PIN) != 0)
-            {
-                shuiping=!shuiping;
-            }
-        }
+    debounce(PLUS, DL_GPIO_readPins(KEY_B_PORT, KEY_B_PLUS_PIN) == 0);
+    debounce(MINUS, DL_GPIO_readPins(KEY_B_PORT, KEY_B_MINUS_PIN) == 0);
+    debounce(CONFIRM, DL_GPIO_readPins(KEY_A_PORT, KEY_A_SURE_PIN) == 0);
+    debounce(LEVEL, DL_GPIO_readPins(KEY_A_PORT, KEY_A_ANGLE_PIN) == 0);
+}
+
+void key_detection(void)
+{
+    uint32_t mask = __get_PRIMASK();
+    __disable_irq();
+    uint8_t events = pending;
+    pending = 0;
+    __set_PRIMASK(mask);
+    if (events & (1U << LEVEL)) adjust_level = !adjust_level;
+    int step = !!(events & (1U << PLUS)) - !!(events & (1U << MINUS));
+    if (adjust_level) {
+        shuiping_angle += 0.1f * step;
+    } else {
+        task += step;
+        if (task < TASK_IDLE) task = TASK_IDLE;
+        if (task > TASK_CAPTURE) task = TASK_CAPTURE;
     }
+    if (events & (1U << CONFIRM)) sure = 1;
 }

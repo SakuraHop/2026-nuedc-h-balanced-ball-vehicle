@@ -444,6 +444,21 @@
               <FileType>5</FileType>
               <FilePath>.\systeam\sys\sys.h</FilePath>
             </File>
+            <File>
+              <FileName>serial_frame.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>.\systeam\sys\serial_frame.h</FilePath>
+            </File>
+            <File>
+              <FileName>uart_tx.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>.\systeam\sys\uart_tx.h</FilePath>
+            </File>
+            <File>
+              <FileName>wit_frame.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>.\systeam\sys\wit_frame.h</FilePath>
+            </File>
           </Files>
         </Group>
         <Group>

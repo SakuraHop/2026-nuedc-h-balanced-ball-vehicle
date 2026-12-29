@@ -3,6 +3,6 @@
 
 #include "sys.h"
 
-extern float parameter;
+extern volatile float parameter;
 
 #endif  

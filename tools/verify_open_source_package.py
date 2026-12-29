@@ -60,6 +60,14 @@ def verify_modified(source: Path) -> list[str]:
         "firmware/empty.syscfg",
         "firmware/keil/empty_LP_MSPM0G3519_nortos_keil.uvprojx",
         "firmware/keil/bsp/vision/vision.c",
+        "firmware/keil/bsp/vision/vision.h",
+        "firmware/keil/systeam/sys/serial_frame.h",
+        "firmware/keil/systeam/sys/uart_tx.h",
+        "firmware/keil/systeam/sys/wit_frame.h",
+        "tools/build_keil.py",
+        "tests/test_engineering.py",
+        "tests/control.c",
+        "tests/stubs/ti_msp_dl_config.h",
         "vision/steel_ball_vision_rtsp_uart4.py",
         "vision/models/steel_ball_yolo11n_2026-07-30_final_640x480.mud",
         "docs/BUILD.md",
@@ -89,14 +97,16 @@ def verify_modified(source: Path) -> list[str]:
     firmware_vision = (source / "firmware/keil/bsp/vision/vision.c").read_text(
         encoding="utf-8", errors="ignore"
     )
-    require("uint8_t cmd[4] = {0xA3, 0xB3, i, 0xC3};" in firmware_vision,
+    compact = re.sub(r"\s+", "", firmware_vision)
+    require("uint8_tcmd[4]={0xA3,0xB3,0x01,0xC3};" in compact,
             "firmware command frame changed")
-    require("static uint8_t data_buf[12];" in firmware_vision,
-            "firmware receive-frame length changed")
-    require("vision_x = data_buf[2]| (data_buf[3] << 8);" in firmware_vision,
+    require("uint8_tdata_buf[12];" in compact, "firmware receive-frame length changed")
+    require("current=data_buf[2]|(data_buf[3]<<8);" in compact,
             "firmware CURRENT_X little-endian parser changed")
-    require("vision_y = data_buf[4]| (data_buf[5] << 8);" in firmware_vision,
+    require("update=data_buf[4]|(data_buf[5]<<8);" in compact,
             "firmware UPDATE_X little-endian parser changed")
+    require("vision_flag=data_buf[6];" in compact and "VISION_EXPIRY_TICKS" in compact,
+            "missing detection flag or vision timeout")
 
     mud = (source / "vision/models/steel_ball_yolo11n_2026-07-30_final_640x480.mud").read_text(encoding="utf-8")
     require("model_type = yolo11" in mud and "type = detector" in mud,
@@ -116,13 +126,12 @@ def verify_modified(source: Path) -> list[str]:
         verify_pdf(source, relative)
 
     prohibited_suffixes = {".o", ".d", ".axf", ".hex", ".map", ".lnp", ".dep", ".htm", ".axmodel", ".pt", ".onnx"}
-    prohibited_names = {".uvoptx"}
     prohibited = []
     for item in source.rglob("*"):
         if not item.is_file() or ".git" in item.parts or ".audit" in item.parts:
             continue
         name = item.name.lower()
-        if item.suffix.lower() in prohibited_suffixes or name in prohibited_names or ".uvguix." in name:
+        if item.suffix.lower() in prohibited_suffixes or name.endswith(".uvoptx") or ".uvguix." in name:
             prohibited.append(posix(item.relative_to(source)))
     require(not prohibited, "generated/model files must not be public: " + ", ".join(sorted(prohibited)))
 

@@ -15,14 +15,13 @@
 #define BIN1_OUT(X)  ( (X) ? (DL_GPIO_setPins(MOTO_B_PORT,MOTO_B_BIN1_PIN)) : (DL_GPIO_clearPins(MOTO_B_PORT,MOTO_B_BIN1_PIN)) )
 #define BIN2_OUT(X)  ( (X) ? (DL_GPIO_setPins(MOTO_B_PORT,MOTO_B_BIN2_PIN)) : (DL_GPIO_clearPins(MOTO_B_PORT,MOTO_B_BIN2_PIN)) )
 
-extern float Velocity_A,Velocity_B;
-extern float Total_Distance_A,Total_Distance_B;
-extern float distance_key;
+extern volatile float Velocity_A,Velocity_B;
+extern volatile float Total_Distance_A,Total_Distance_B;
+extern volatile float distance_key;
 
-extern uint8_t pid_moto_A_distance_reset,pid_moto_A_speed_reset;
-extern uint8_t pid_moto_B_distance_reset,pid_moto_B_speed_reset;
+extern volatile uint8_t pid_moto_A_distance_reset,pid_moto_A_speed_reset;
+extern volatile uint8_t pid_moto_B_distance_reset,pid_moto_B_speed_reset;
 
-int moto_abs(int m);
 void moto_control(int32_t speed_A,int32_t speed_B);
 void get_distance_velocity(void);
 float PID_moto_A_distance(float target,float moto_A_distance);

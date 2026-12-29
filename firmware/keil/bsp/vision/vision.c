@@ -1,77 +1,117 @@
 #include "vision.h"
-// ========== TX 状态机 ==========
-static const uint8_t *tx_ptr1 = NULL;
-static uint8_t tx_idx1 = 0;
-static uint8_t tx_len1 = 0;
-// 发送缓冲区（放在全局/静态区，不会被栈回收）
-static uint8_t tx_buf1[32]; 
-int vision_x=0,vision_y=0,vision_flag=0;
+#include "serial_frame.h"
+#include "uart_tx.h"
+
+static UartTx tx;
+static uint8_t data_buf[12];
+static volatile uint8_t used;
+static volatile uint8_t vision_age = VISION_EXPIRY_TICKS;
+static volatile uint8_t wait_ticks;
+static volatile int locked_target;
+static volatile CaptureStatus capture;
+volatile int vision_x, vision_y, vision_flag;
+
 bool UART_1_SendCmd(const uint8_t *cmd, uint8_t len)
 {
-    if (tx_ptr1 != NULL) {
-        return false;   // 上一包还没发完
-    }
-    
-    // ★ 关键：把数据拷贝到静态缓冲区，而不是只存指针
-    if (len > sizeof(tx_buf1)) len = sizeof(tx_buf1);
-    memcpy(tx_buf1, cmd, len);
-    
-    tx_ptr1 = tx_buf1;  // 指向静态缓冲区，永远有效
-    tx_len1 = len;
-    tx_idx1 = 0;
-
-    DL_UART_Main_enableInterrupt(UART_1_INST, DL_UART_MAIN_INTERRUPT_TX);
-    DL_UART_Main_transmitData(UART_1_INST, tx_ptr1[0]);
-    tx_idx1 = 1;
-
-    return true;
+    return uart_start(UART_1_INST, &tx, cmd, len);
 }
-void Vision_SendCmd(uint8_t i)
+
+bool Vision_RequestTarget(void)
 {
-    uint8_t cmd[4] = {0xA3, 0xB3, i, 0xC3};
-    
-    // 如果上一包还没发完，这次就丢掉（或者你可以用 while 等待，但不推荐在中断里）
-    UART_1_SendCmd(cmd, sizeof(cmd));
+    static const uint8_t cmd[4] = {0xA3, 0xB3, 0x01, 0xC3};
+    uint32_t mask = __get_PRIMASK();
+    __disable_irq();
+    bool queued = UART_1_SendCmd(cmd, sizeof(cmd));
+    capture = queued ? CAPTURE_WAITING : CAPTURE_EXPIRED;
+    wait_ticks = 0;
+    used = 0;  // Do not complete a pre-request packet as the reply.
+    __set_PRIMASK(mask);
+    return queued;
 }
+
+void Vision_CancelTarget(void)
+{
+    capture = CAPTURE_IDLE;
+}
+
+CaptureStatus Vision_TakeTarget(int *target)
+{
+    uint32_t mask = __get_PRIMASK();
+    __disable_irq();
+    CaptureStatus status = capture;
+    if (status == CAPTURE_READY) {
+        if (vision_flag && target) *target = locked_target;
+        else status = CAPTURE_EXPIRED;
+        capture = CAPTURE_IDLE;
+    }
+    __set_PRIMASK(mask);
+    return status;
+}
+
+void Vision_Tick(void)
+{
+    uint32_t mask = __get_PRIMASK();
+    __disable_irq();
+    if (vision_age < VISION_EXPIRY_TICKS && ++vision_age == VISION_EXPIRY_TICKS) {
+        vision_flag = 0;
+        if (capture == CAPTURE_READY) capture = CAPTURE_EXPIRED;
+    }
+    if (capture == CAPTURE_WAITING && ++wait_ticks >= CAPTURE_TIMEOUT_TICKS)
+        capture = CAPTURE_EXPIRED;
+    __set_PRIMASK(mask);
+}
+
+bool Vision_Read(int *x)
+{
+    uint32_t mask = __get_PRIMASK();
+    __disable_irq();
+    bool valid = vision_flag != 0 && x != NULL;
+    if (valid) *x = vision_x;
+    __set_PRIMASK(mask);
+    return valid;
+}
+
+static void receive_byte(uint8_t byte)
+{
+    uint8_t count = used;
+    bool complete = frame_push(data_buf, &count, sizeof(data_buf), byte);
+    used = count;
+    if (!complete) return;
+    int current = data_buf[2] | (data_buf[3] << 8);
+    int update = data_buf[4] | (data_buf[5] << 8);
+    if (current >= 640 || update >= 640 || data_buf[6] > 1 ||
+        data_buf[7] || data_buf[8] || data_buf[9] || data_buf[10]) {
+        vision_flag = 0;
+        if (capture == CAPTURE_READY) capture = CAPTURE_EXPIRED;
+        return;
+    }
+
+    vision_flag = data_buf[6];
+    if (!vision_flag) {
+        if (capture == CAPTURE_READY) capture = CAPTURE_EXPIRED;
+        return;
+    }
+    vision_x = current;
+    vision_y = update;
+    vision_age = 0;
+    /* The camera copies CURRENT_X into UPDATE_X on the capture frame.
+       Do not use a previous, persistent UPDATE_X to start the vehicle. */
+    if (capture == CAPTURE_WAITING && !tx.length && current == update) {
+        locked_target = update;
+        capture = CAPTURE_READY;
+    }
+}
+
 void UART_1_INST_IRQHandler(void)
 {
-    static uint8_t i=0; 
-    static uint8_t data_buf[12];
-    switch (DL_UART_getPendingInterrupt(UART_1_INST))
-    {
-        case DL_UART_IIDX_RX:
-        {
-            uint8_t byte = DL_UART_Main_receiveData(UART_1_INST);
-            if(i == 0 && byte != 0xA3) return;
-            if(i == 1 && byte != 0xB3) { i=0; return; }
-            data_buf[i++] = byte;
-            if(i >= 12)
-            {
-                if(data_buf[11] == 0xC3)
-                {
-                    vision_x = data_buf[2]| (data_buf[3] << 8);
-                    vision_y = data_buf[4]| (data_buf[5] << 8);
-                    vision_flag = data_buf[6];
-                }
-                i = 0;
-            }
-            break;
-        }
-          /* ---------- TX 空中断 ---------- */
-        case DL_UART_IIDX_TX:
-        {
-            if (tx_ptr1 != NULL && tx_idx1 < tx_len1) {
-                DL_UART_Main_transmitData(UART_1_INST, tx_ptr1[tx_idx1++]);
-                if (tx_idx1 >= tx_len1) {
-                    // 发完了，关 TX 中断，防一直进
-                    tx_ptr1 = NULL;
-                    DL_UART_Main_disableInterrupt(UART_1_INST,
-                                                  DL_UART_MAIN_INTERRUPT_TX);
-                }
-            }
-            break;
-        }
-        default:
-            break;
+    switch (DL_UART_getPendingInterrupt(UART_1_INST)) {
+    case DL_UART_IIDX_RX:
+        receive_byte(DL_UART_Main_receiveData(UART_1_INST));
+        break;
+    case DL_UART_IIDX_TX:
+        uart_continue(UART_1_INST, &tx);
+        break;
+    default:
+        break;
     }
 }

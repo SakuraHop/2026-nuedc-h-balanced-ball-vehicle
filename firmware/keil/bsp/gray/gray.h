@@ -4,9 +4,10 @@
 #include "sys.h"
 
 extern volatile float gray_feedback;
-extern uint8_t pid_gray_reset;
+#define GRAY_LOST_TICKS 25U  /* 250 ms at 100 Hz */
+extern volatile uint8_t pid_gray_reset;
 extern volatile uint8_t gray_lost_flag;
-extern int huidu,gray_change;
+extern volatile int huidu,gray_change;
 int read_gray_val(void);
 float calc_deviation(int gray_val);
 void get_calc_deviation(void);

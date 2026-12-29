@@ -26,7 +26,7 @@
 | **MSPM0 主控** | 按键任务状态机、摆杆/电机控制、灰度循迹、惯性反馈、OLED 显示、视觉帧解析 | [`firmware/`](firmware/) |
 | **MaixCAM2 视觉端** | YOLO11 检测、钢球中心坐标、RTSP 图传、UDP 状态广播、USART4 回传 | [`vision/`](vision/) |
 | **控制与结构** | 车载水管、连杆摆杆、无刷执行机构、双电源与自制控制板 | [设计报告](docs/reports/design-report.pdf) |
-| **工程复现** | 构建步骤、通信约定、已知约束、静态校验与回滚 | [`docs/`](docs/) · [`tools/`](tools/) · [`audit/`](audit/) |
+| **工程复现** | 构建步骤、主机测试、通信约定、已知约束与回滚 | [`docs/`](docs/) · [`tools/`](tools/) · [`audit/`](audit/) |
 
 ---
 
@@ -58,7 +58,7 @@
 | IMU / 偏航反馈 | 解析陀螺仪数据，提供角度与角速度 PID 环节。 | [`bsp/imu/imu.c`](firmware/keil/bsp/imu/imu.c) · [`bsp/jy61p/jy61p.c`](firmware/keil/bsp/jy61p/jy61p.c) |
 | 状态显示 | I²C OLED 初始化、显示刷新及方向设置。 | [`bsp/oled/oled.c`](firmware/keil/bsp/oled/oled.c) |
 | RTSP + UDP 图传 | 摄像头画面输出、检测结果叠加及 UDP 广播状态。 | [`vision/steel_ball_vision_rtsp_uart4.py`](vision/steel_ball_vision_rtsp_uart4.py) |
-| MCU—视觉端链路 | 115200-8N1 UART4；请求帧和 12 字节回包均有静态校验。 | [`docs/uart4-protocol.md`](docs/uart4-protocol.md) |
+| MCU—视觉端链路 | 主控 UART1 连接相机 UART4，115200-8N1，持续接收 12 字节反馈帧。 | [`docs/uart4-protocol.md`](docs/uart4-protocol.md) |
 
 ---
 
@@ -119,7 +119,7 @@ IMU 角速度 → 偏航反馈 ├→ 底盘循迹/转向控制 → 车辆运动
 
 ### 2. 钢球位置—摆杆姿态协同控制
 
-设计报告给出的控制思路为 **像素位置环 → 角度环 → 速度环 → 力矩环** 的串级结构。公开代码中，`vision_x` 由 UART4 帧解析得到；[`bsp/jy61p/jy61p.c`](firmware/keil/bsp/jy61p/jy61p.c) 中的 `PID_ball_x()` 将钢球位置误差转换为 `ball_angle`，再由 `PID_roll_angle()` 生成驱动侧控制量。
+设计报告给出的控制思路为 **像素位置环 → 角度环 → 速度环 → 力矩环** 的串级结构。公开代码中，`vision_x` 由主控 UART1 解析相机 UART4 发出的帧得到。[`bsp/jy61p/jy61p.c`](firmware/keil/bsp/jy61p/jy61p.c) 中的 `PID_ball_x()` 将钢球位置误差转换为 `ball_angle`，再由 `PID_roll_angle()` 生成驱动侧控制量。
 
 这样分层的目的，是把“钢球偏离目标”的慢变量与“摆杆姿态 / 电机响应”的快变量分开调节：
 
@@ -133,7 +133,7 @@ IMU 角速度 → 偏航反馈 ├→ 底盘循迹/转向控制 → 车辆运动
 
 ### 3. 基于 YOLO11 的钢球检测与视频回传
 
-视觉程序 [`steel_ball_vision_rtsp_uart4.py`](vision/steel_ball_vision_rtsp_uart4.py) 使用 YOLO11 模型描述文件 [`vision/models/`](vision/models/) 完成目标检测。检测结果一方面叠加在视频画面并供 RTSP 输出，另一方面通过 UDP 广播元数据，同时按 MCU 请求经 UART4 回传。
+视觉程序 [`steel_ball_vision_rtsp_uart4.py`](vision/steel_ball_vision_rtsp_uart4.py) 使用 YOLO11 模型描述文件 [`vision/models/`](vision/models/) 完成目标检测。本机屏幕显示标注后的检测画面，RTSP 推送相机视频，UDP 广播元数据，UART4 持续发送检测帧。
 
 视觉回传不在这里做平滑或二次滤波：程序将当前帧横坐标作为 `CURRENT_X` 发送，并保留 `UPDATE_X` 与检测标志字段。这种约定使主控可以明确区分“测量结果”“目标更新”和“未检测到目标”。
 
@@ -151,7 +151,7 @@ IMU 角速度 → 偏航反馈 ├→ 底盘循迹/转向控制 → 车辆运动
 
 ## 通信协议
 
-MCU 和 MaixCAM2 通过 **USART4，115200-8N1** 通信。主控先发送采集请求，视觉端在检测帧中返回当前钢球横坐标、目标更新值和检测标志。
+当前工程以 **115200-8N1** 连接主控 **UART1** 与 MaixCAM2 **UART4**。主控 `PA8/TX` 接相机 `A22/RX`，`PA9/RX` 接 `A21/TX`，两端共地。主控 UART4 用于无刷驱动。相机持续回传检测结果，只有确认菜单 5 时才请求锁定新目标。
 
 ### 主控 → 视觉端：4 字节采集请求
 
@@ -184,19 +184,23 @@ A3 B3 | CURRENT_X_L CURRENT_X_H | UPDATE_X_L UPDATE_X_H | FLAG | 00 00 00 00 | C
 flowchart TD
     A[上电] --> B[初始化 MSPM0 外设、OLED、传感器]
     B --> C[按键选择任务]
-    C --> D{任务是否需要视觉定位?}
-    D -->|是| E[主控发送 A3 B3 01 C3]
-    E --> F[MaixCAM2 检测钢球]
-    F --> G[回传 12 字节位置帧]
-    G --> H[位置环计算摆杆目标]
-    D -->|否| I[读取灰度 / IMU]
-    H --> J[姿态与执行机构控制]
-    I --> K[循迹与偏航控制]
-    J --> L[车辆与摆杆执行]
-    K --> L
-    L --> M{任务结束?}
-    M -->|否| C
-    M -->|是| N[停止 / 复位并显示状态]
+    C --> D{确认菜单 5?}
+    D -->|是| E[请求锁定当前钢球 X]
+    E --> F{1 秒内收到匹配的有效帧?}
+    F -->|否| G[保持停车]
+    G --> C
+    F -->|是| H[使用锁存目标]
+    D -->|否| I[按菜单设置控制目标]
+    H --> J[定时采样与控制]
+    I --> J
+    J --> K{检测有效?}
+    K -->|是| L[按任务更新位置修正量]
+    K -->|否| M[清零位置修正量]
+    L --> N[更新姿态与底盘输出]
+    M --> N
+    N --> O{任务结束或再次确认?}
+    O -->|否| J
+    O -->|是| C
 ```
 
 ---
@@ -241,6 +245,7 @@ flowchart TD
 │  ├─ photos/system-photo.jpg              # 实物图
 │  ├─ renders/system-3d.jpg                # 结构三维图
 │  └─ pcb/                                 # 控制板 / 接口板三维图
+├─ tests/                                  # 主机回归测试与模拟外设
 ├─ tools/build_keil.py                     # Keil 全量构建
 ├─ tools/verify_open_source_package.py     # 静态检查
 └─ audit/                                  # 差异、验证和回滚证据
@@ -271,17 +276,20 @@ python tools/build_keil.py
 
 1. 将 [`vision/steel_ball_vision_rtsp_uart4.py`](vision/steel_ball_vision_rtsp_uart4.py) 复制到 MaixCAM2。
 2. 将 `.mud` 描述文件和其引用的模型二进制一并部署到设备模型目录。二进制模型不在仓库中，请按 [`vision/README.md`](vision/README.md) 的约定自行准备。
-3. 按 `TX=A21`、`RX=A22` 连接 UART4，与 MCU 交叉连接并共地。
+3. 按[接线说明](docs/uart4-protocol.md)连接相机 UART4 与主控 UART1。
 4. 根据实际镜头方向、网络、串口设备名与安装高度修改设备侧配置；项目源码不保存 Wi-Fi 密码或访问令牌。
 5. 运行脚本，确认 RTSP 画面、UDP 状态和 `A3 B3 01 C3` 请求—12 字节回包链路正常。
 
-### 4. 先执行静态检查
+### 4. 验证发布包与控制逻辑
+
+在仓库根目录运行以下命令。第二条需要能生成本机程序的 GCC，测试直接使用视觉端构帧函数与固件控制代码。
 
 ```powershell
 python tools/verify_open_source_package.py --source . --mode modified
+python -B -m unittest discover -s tests -v
 ```
 
-该检查覆盖文件结构、帧格式、Python 语法、公开材料、图片文件、构建产物排除和常见凭据模式。它**不是**实车平衡、FOC、模型精度、RTSP 时延或竞赛成绩的硬件验收。更细的装车顺序见 [`docs/BUILD.md`](docs/BUILD.md)。
+静态检查覆盖文件结构、协议定义、Python 语法、公开材料和常见凭据模式。主机测试覆盖分帧、目标锁存、传感器失效和任务切换。各菜单的行为及恢复逻辑见[系统架构](docs/architecture.md)，实车联调步骤见[构建说明](docs/BUILD.md)。
 
 ---
 

@@ -5,7 +5,7 @@
     - 在MaixCAM2本地屏幕显示检测框、置信度、当前X和UPDATE_X
     - 保留RTSP图传和UDP 5005像素坐标元数据
     - USART4持续发送当前钢球像素X，范围0～639
-    - 收到主机完整命令帧后，采集稳定位置并在“目标更新值”字段回发一次
+    - 收到主机完整命令帧后，锁定一秒内首个有效检测结果并持续回传
 
 MCU -> MaixCAM2，4字节命令帧：
     A3 B3 01 C3
@@ -18,7 +18,7 @@ MaixCAM2 -> MCU，12字节小端数据帧：
     UPDATE_X：第6问目标更新值；首次锁定前为0，锁定后持续发送该值
     FLAG：0表示未检测到钢球，1表示检测到钢球
 
-收到完整A3 B3 01 C3后，直接使用当前检测帧的钢球X作为UPDATE_X。
+收到完整A3 B3 01 C3后，从下一次采集开始等待有效钢球坐标。
 UPDATE_X持续保持锁定值，直到下一次命令使用新的当前帧X替换。
 
 接线：
@@ -59,7 +59,6 @@ VISION_FLAG_DETECTED = 1
 CAPTURE_COMMAND = 0x01
 CAPTURE_REQUEST_FRAME = bytes((HEADER1, HEADER2, CAPTURE_COMMAND, FOOTER))
 CAPTURE_TIMEOUT_SEC = 1.0
-UART_RX_BUFFER_LIMIT = 64
 
 UART_DEBUG = True
 UART_DEBUG_EVERY_N_FRAMES = 30
@@ -82,8 +81,8 @@ def init_uart4():
 
 def build_vision_frame(current_x, target_update_x, vision_flag):
     """构造兼容主机现有解析程序的12字节数据帧。"""
-    current_x = max(0, min(int(current_x), 0xFFFF))
-    target_update_x = max(0, min(int(target_update_x), 0xFFFF))
+    current_x = max(0, min(int(current_x), 639)) if vision_flag else 0
+    target_update_x = max(0, min(int(target_update_x), 639))
     vision_flag = VISION_FLAG_DETECTED if vision_flag else VISION_FLAG_LOST
 
     return bytes((
@@ -120,7 +119,14 @@ def send_vision_data(
         target_update_x,
         detected,
     )
-    uart4.write(frame)
+    sent = 0
+    while sent < len(frame):
+        written = uart4.write(frame[sent:])
+        if written is None:  # Some UART wrappers do not report a byte count.
+            break
+        if not 0 < written <= len(frame) - sent:
+            raise OSError("UART4 write did not advance")
+        sent += written
 
     if UART_DEBUG and debug_label is not None:
         print(
@@ -141,7 +147,7 @@ def poll_capture_request(uart4, rx_buffer):
     """非阻塞解析主机发送的A3 B3 01 C3命令帧。"""
     try:
         data = uart4.read()
-    except Exception:
+    except OSError:
         return False
 
     if data:
@@ -153,39 +159,35 @@ def poll_capture_request(uart4, rx_buffer):
                 flush=True,
             )
 
-    if len(rx_buffer) > UART_RX_BUFFER_LIMIT:
-        del rx_buffer[:-UART_RX_BUFFER_LIMIT]
+    # Search the entire read before retaining a possible split command prefix.
+    index = rx_buffer.rfind(CAPTURE_REQUEST_FRAME)
+    if index >= 0:
+        del rx_buffer[:index + len(CAPTURE_REQUEST_FRAME)]
+    del rx_buffer[:max(0, len(rx_buffer) - len(CAPTURE_REQUEST_FRAME) + 1)]
+    return index >= 0
 
-    request_received = False
-    frame_length = len(CAPTURE_REQUEST_FRAME)
 
-    while len(rx_buffer) >= frame_length:
-        frame_index = rx_buffer.find(CAPTURE_REQUEST_FRAME)
+class Capture:
+    """Latch only the first valid frame before the deadline, including X=0."""
 
-        if frame_index < 0:
-            keep_count = min(len(rx_buffer), frame_length - 1)
-            if keep_count > 0:
-                del rx_buffer[:-keep_count]
-            else:
-                rx_buffer.clear()
-            break
+    def __init__(self):
+        self.deadline = None
+        self.locked_x = 0
 
-        if frame_index > 0:
-            del rx_buffer[:frame_index]
+    def request(self, now):
+        self.deadline = now + CAPTURE_TIMEOUT_SEC
 
-        if len(rx_buffer) < frame_length:
-            break
-
-        del rx_buffer[:frame_length]
-        request_received = True
-
-        if UART_DEBUG:
-            print(
-                "UART4 RX CMD: A3 B3 01 C3 | target update request received",
-                flush=True,
-            )
-
-    return request_received
+    def update(self, now, center_x):
+        if self.deadline is None:
+            return False
+        if now >= self.deadline:
+            self.deadline = None
+            return False
+        if center_x is None:
+            return False
+        self.locked_x = center_x
+        self.deadline = None
+        return True
 
 
 def find_best_object(objects):
@@ -193,7 +195,9 @@ def find_best_object(objects):
     best_obj = None
     best_score = -1.0
 
-    for obj in objects:
+    for obj in objects or ():
+        if obj.w <= 0 or obj.h <= 0 or not (CONF_THRESHOLD <= obj.score <= 1.0):
+            continue
         if obj.score > best_score:
             best_obj = obj
             best_score = obj.score
@@ -272,14 +276,7 @@ def main():
 
     rtsp_server = rtsp.Rtsp()
     rtsp_server.bind_camera(stream_cam)
-    rtsp_server.start()
-
-    metadata_socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    metadata_socket.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
-    metadata_socket.setblocking(False)
-
-    disp = display.Display()
-    uart4 = init_uart4()
+    metadata_socket = None
 
     frame_index = 0
     metadata_sequence = 0
@@ -288,23 +285,25 @@ def main():
     fps = 0.0
 
     uart_rx_buffer = bytearray()
-    capture_pending = False
-    capture_deadline = 0.0
-    locked_update_x = 0
-    # 本地屏幕显示检测画面、检测框、置信度、当前X和UPDATE_X。
-
+    capture = Capture()
     try:
+        rtsp_server.start()
+        metadata_socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        metadata_socket.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+        metadata_socket.setblocking(False)
+        disp = display.Display()
+        uart4 = init_uart4()
         while not app.need_exit():
+            if poll_capture_request(uart4, uart_rx_buffer):
+                capture.request(time.perf_counter())
             img = detect_cam.read()
             now = time.perf_counter()
+            if img is None:
+                capture.update(now, None)
+                send_vision_data(uart4, 0, capture.locked_x, False)
+                continue
             frame_index += 1
             fps_frames += 1
-
-            if poll_capture_request(uart4, uart_rx_buffer):
-                if not capture_pending:
-                    capture_pending = True
-                    capture_deadline = now + CAPTURE_TIMEOUT_SEC
-
 
             if now - fps_last >= 0.5:
                 fps = fps_frames / (now - fps_last)
@@ -319,15 +318,13 @@ def main():
             )
             best_obj = find_best_object(objects)
 
+            center_x = None
             if best_obj is not None:
-                center_x = best_obj.x + best_obj.w // 2
+                center_x = int(best_obj.x + best_obj.w // 2)
                 center_x = max(0, min(center_x, frame_width - 1))
-                target_updated_this_frame = False
-                if capture_pending:
-                    locked_update_x = center_x
-                    capture_pending = False
-                    target_updated_this_frame = True
-
+            target_updated_this_frame = capture.update(time.perf_counter(), center_x)
+            locked_update_x = capture.locked_x
+            if best_obj is not None:
                 if target_updated_this_frame:
                     debug_label = "UPDATE"
                 elif frame_index % UART_DEBUG_EVERY_N_FRAMES == 0:
@@ -343,7 +340,8 @@ def main():
                     debug_label,
                 )
 
-                label = detector.labels[best_obj.class_id]
+                labels = detector.labels
+                label = labels[best_obj.class_id] if 0 <= best_obj.class_id < len(labels) else "ball"
                 img.draw_rect(
                     best_obj.x,
                     best_obj.y,
@@ -391,14 +389,6 @@ def main():
                     color=image.COLOR_RED,
                 )
 
-            if capture_pending and now >= capture_deadline:
-                capture_pending = False
-                if UART_DEBUG:
-                    print(
-                        "UART4 UPDATE TIMEOUT: no ball detected within 1.0s",
-                        flush=True,
-                    )
-
             if frame_index % VISION_UDP_EVERY_N_FRAMES == 0:
                 send_x_metadata(
                     metadata_socket,
@@ -413,9 +403,9 @@ def main():
             disp.show(img)
 
     finally:
-        metadata_socket.close()
+        if metadata_socket is not None:
+            metadata_socket.close()
         rtsp_server.stop()
-
 
 
 if __name__ == "__main__":

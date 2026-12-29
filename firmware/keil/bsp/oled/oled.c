@@ -1,20 +1,11 @@
 #include "oled.h"
 #include "oledfont.h"
 
-enum I2cControllerStatus {
-    I2C_STATUS_IDLE = 0,
-    I2C_STATUS_TX_STARTED,
-    I2C_STATUS_TX_INPROGRESS,
-    I2C_STATUS_TX_COMPLETE,
-    I2C_STATUS_RX_STARTED,
-    I2C_STATUS_RX_INPROGRESS,
-    I2C_STATUS_RX_COMPLETE,
-    I2C_STATUS_ERROR,
+static volatile enum {
+    I2C_STATUS_IDLE, I2C_STATUS_TX_STARTED, I2C_STATUS_TX_COMPLETE, I2C_STATUS_ERROR
 } gI2cControllerStatus;
 
-uint32_t gTxLen, gTxCount, gRxCount, gRxLen;
-uint8_t gTxPacket[16];
-uint8_t gRxPacket[16];
+static bool display_offline;
 
 //OLED的显存
 //存放格式如下.
@@ -60,28 +51,29 @@ if(i==0)
 //mode:数据/命令标志 0,表示命令;1,表示数据;
 void OLED_WR_Byte(uint8_t dat,uint8_t mode)
 {
-    uint16_t i;
-
-    gI2cControllerStatus = I2C_STATUS_IDLE;
-    gTxLen = 2;
-
-    if(mode)
-        gTxPacket[0] = 0x40;
-    else
-        gTxPacket[0] = 0x00;
-    gTxPacket[1] = dat;
-
-    gTxCount = DL_I2C_fillControllerTXFIFO(I2C_OLED_INST, &gTxPacket[0], gTxLen);
-
-    DL_I2C_disableInterrupt(I2C_OLED_INST, DL_I2C_INTERRUPT_CONTROLLER_TXFIFO_TRIGGER);
-
+    if (display_offline) return;
+    uint8_t packet[] = {mode ? 0x40 : 0x00, dat};
+    uint32_t budget = CPUCLK_FREQ / 1000U;
+    while (!(DL_I2C_getControllerStatus(I2C_OLED_INST) & DL_I2C_CONTROLLER_STATUS_IDLE)) {
+        if (!--budget) goto failed;
+    }
+    if (DL_I2C_fillControllerTXFIFO(I2C_OLED_INST, packet, sizeof(packet)) != sizeof(packet))
+        goto failed;
     gI2cControllerStatus = I2C_STATUS_TX_STARTED;
-    while (!(DL_I2C_getControllerStatus(I2C_OLED_INST) & DL_I2C_CONTROLLER_STATUS_IDLE));
-    DL_I2C_startControllerTransfer(I2C_OLED_INST, 0x3C, DL_I2C_CONTROLLER_DIRECTION_TX, gTxLen);
-
-    while ((gI2cControllerStatus != I2C_STATUS_TX_COMPLETE) && (gI2cControllerStatus != I2C_STATUS_ERROR));
-    while (DL_I2C_getControllerStatus(I2C_OLED_INST) & DL_I2C_CONTROLLER_STATUS_BUSY_BUS);
-    while (!(DL_I2C_getControllerStatus(I2C_OLED_INST) & DL_I2C_CONTROLLER_STATUS_IDLE));
+    DL_I2C_startControllerTransfer(I2C_OLED_INST, 0x3C,
+                                   DL_I2C_CONTROLLER_DIRECTION_TX, sizeof(packet));
+    while (gI2cControllerStatus == I2C_STATUS_TX_STARTED) {
+        if (!--budget) goto failed;
+    }
+    while ((DL_I2C_getControllerStatus(I2C_OLED_INST) & DL_I2C_CONTROLLER_STATUS_BUSY_BUS) ||
+           !(DL_I2C_getControllerStatus(I2C_OLED_INST) & DL_I2C_CONTROLLER_STATUS_IDLE)) {
+        if (!--budget) goto failed;
+    }
+    if (gI2cControllerStatus == I2C_STATUS_TX_COMPLETE) return;
+failed:
+    /* A missing display must not stall task transitions or retry for every pixel. */
+    display_offline = true;
+    DL_I2C_resetControllerTransfer(I2C_OLED_INST);
 }
 
 //坐标设置
@@ -125,6 +117,8 @@ void OLED_Clear(void)
 //sizey:选择字体 6x8  8x16
 void OLED_ShowChar(uint8_t x,uint8_t y,uint8_t chr,uint8_t sizey)
 {
+    if (chr < 32 || chr > 126 || (sizey != 8 && sizey != 16)) return;
+    if (x + (sizey == 8 ? 6 : 8) > 128 || y + sizey / 8 > 8) return;
     uint8_t c=0,sizex=sizey/2;
     uint16_t i=0,size1;
     if(sizey==8)size1=6;
@@ -154,6 +148,8 @@ uint32_t oled_pow(uint8_t m,uint8_t n)
 //sizey:字体大小  6x8/8x16
 void OLED_ShowNum(uint8_t x,uint8_t y,int32_t num,uint8_t len,uint8_t sizey)
 {
+    if (len < 2 || len > 11 || (sizey != 8 && sizey != 16)) return;
+    if (x + len * (sizey == 8 ? 6 : 8) > 128) return;
     uint8_t t,temp,m=0;
     uint8_t enshow=0;
     uint32_t abs_num;
@@ -200,6 +196,9 @@ void OLED_ShowNum(uint8_t x,uint8_t y,int32_t num,uint8_t len,uint8_t sizey)
 //sizey:字体大小  6x8/8x16
 void OLED_ShowFloat(uint8_t x, uint8_t y, float num, uint8_t len, uint8_t deci, uint8_t sizey)
 {
+    if (deci > 9 || len < deci + 3 || len > deci + 12) return;
+    if ((sizey != 8 && sizey != 16) || x + len * (sizey == 8 ? 6 : 8) > 128) return;
+    if (!isfinite(num) || fabsf(num) >= 4294967296.0f) return;
     uint8_t t, m = 0;
     uint8_t enshow = 0;
     uint8_t is_negative = 0;
@@ -286,17 +285,17 @@ void OLED_ShowFloat(uint8_t x, uint8_t y, float num, uint8_t len, uint8_t deci, 
 //显示一个字符号串
 void OLED_ShowString(uint8_t x,uint8_t y,uint8_t *chr,uint8_t sizey)
 {
-    uint8_t j=0;
-    while (chr[j]!='\0')
-    {
-        OLED_ShowChar(x,y,chr[j++],sizey);
-        if(sizey==8)x+=6;
-        else x+=sizey/2;
+    if (!chr || (sizey != 8 && sizey != 16)) return;
+    uint8_t width = sizey == 8 ? 6 : 8;
+    while (*chr && x + width <= 128) {
+        OLED_ShowChar(x, y, *chr++, sizey);
+        x += width;
     }
 }
 //显示汉字
 void OLED_ShowChinese(uint8_t x,uint8_t y,uint8_t no,uint8_t sizey)
 {
+    if (sizey != 16 || x > 112 || y > 6 || no >= sizeof(Hzk) / sizeof(Hzk[0])) return;
     uint16_t i,size1=(sizey/8+((sizey%8)?1:0))*sizey;
     for(i=0;i<size1;i++)
     {
@@ -312,6 +311,7 @@ void OLED_ShowChinese(uint8_t x,uint8_t y,uint8_t no,uint8_t sizey)
 //初始化SSD1306
 void oled_init(void)
 {
+    display_offline = false;
     delay_ms(200);
     NVIC_EnableIRQ(I2C_OLED_INST_INT_IRQN);
     OLED_WR_Byte(0xAE,OLED_CMD);//--turn off oled panel
@@ -348,50 +348,19 @@ void oled_init(void)
 void I2C_OLED_INST_IRQHandler(void)
 {
     switch (DL_I2C_getPendingInterrupt(I2C_OLED_INST)) {
-        case DL_I2C_IIDX_CONTROLLER_RX_DONE:
-            gI2cControllerStatus = I2C_STATUS_RX_COMPLETE;
-            break;
-        case DL_I2C_IIDX_CONTROLLER_TX_DONE:
-            DL_I2C_disableInterrupt(
-                I2C_OLED_INST, DL_I2C_INTERRUPT_CONTROLLER_TXFIFO_TRIGGER);
+    case DL_I2C_IIDX_CONTROLLER_TX_DONE:
+        if (gI2cControllerStatus == I2C_STATUS_TX_STARTED)
             gI2cControllerStatus = I2C_STATUS_TX_COMPLETE;
-            break;
-        case DL_I2C_IIDX_CONTROLLER_RXFIFO_TRIGGER:
-            gI2cControllerStatus = I2C_STATUS_RX_INPROGRESS;
-            /* Receive all bytes from target */
-            while (DL_I2C_isControllerRXFIFOEmpty(I2C_OLED_INST) != true) {
-                if (gRxCount < gRxLen) {
-                    gRxPacket[gRxCount++] =
-                        DL_I2C_receiveControllerData(I2C_OLED_INST);
-                } else {
-                    /* Ignore and remove from FIFO if the buffer is full */
-                    DL_I2C_receiveControllerData(I2C_OLED_INST);
-                }
-            }
-            break;
-        case DL_I2C_IIDX_CONTROLLER_TXFIFO_TRIGGER:
-            gI2cControllerStatus = I2C_STATUS_TX_INPROGRESS;
-            /* Fill TX FIFO with next bytes to send */
-            if (gTxCount < gTxLen) {
-                gTxCount += DL_I2C_fillControllerTXFIFO(
-                    I2C_OLED_INST, &gTxPacket[gTxCount], gTxLen - gTxCount);
-            }
-            break;
-            /* Not used for this example */
-        case DL_I2C_IIDX_CONTROLLER_ARBITRATION_LOST:
-        case DL_I2C_IIDX_CONTROLLER_NACK:
-            if ((gI2cControllerStatus == I2C_STATUS_RX_STARTED) ||
-                (gI2cControllerStatus == I2C_STATUS_TX_STARTED)) {
-                /* NACK interrupt if I2C Target is disconnected */
-                gI2cControllerStatus = I2C_STATUS_ERROR;
-            }
-        case DL_I2C_IIDX_CONTROLLER_RXFIFO_FULL:
-        case DL_I2C_IIDX_CONTROLLER_TXFIFO_EMPTY:
-        case DL_I2C_IIDX_CONTROLLER_START:
-        case DL_I2C_IIDX_CONTROLLER_STOP:
-        case DL_I2C_IIDX_CONTROLLER_EVENT1_DMA_DONE:
-        case DL_I2C_IIDX_CONTROLLER_EVENT2_DMA_DONE:
-        default:
-            break;
+        break;
+    case DL_I2C_IIDX_CONTROLLER_ARBITRATION_LOST:
+    case DL_I2C_IIDX_CONTROLLER_NACK:
+        gI2cControllerStatus = I2C_STATUS_ERROR;
+        break;
+    case DL_I2C_IIDX_CONTROLLER_RXFIFO_TRIGGER:
+        if (!DL_I2C_isControllerRXFIFOEmpty(I2C_OLED_INST))
+            (void)DL_I2C_receiveControllerData(I2C_OLED_INST);
+        break;
+    default:
+        break;
     }
 }

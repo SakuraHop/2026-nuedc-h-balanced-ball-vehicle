@@ -45,7 +45,7 @@ workspace/
 
 ```text
 firmware/empty.c                 任务状态机
-firmware/keil/bsp/vision/        UART4 请求 / 帧解析
+firmware/keil/bsp/vision/        主控 UART1 请求 / 帧解析
 firmware/keil/bsp/jy61p/         钢球位置与摆杆角度控制
 firmware/keil/bsp/gray/          8 路灰度与循迹偏差
 firmware/keil/bsp/imu/           姿态、角度与角速度环
@@ -56,19 +56,19 @@ firmware/keil/bsp/bldc/          无刷执行机构接口
 
 1. 将 `vision/steel_ball_vision_rtsp_uart4.py` 放到 MaixCAM2 可执行目录。
 2. 将 `vision/models/*.mud` 与其引用的模型二进制部署到设备模型目录。仓库只提供 `.mud` 描述文件，不包含 `.axmodel`、`.onnx`、`.pt` 等大模型二进制。
-3. 连接 UART4：视觉端 `TX=A21`、`RX=A22`，与 MCU 交叉连接并共地，波特率为 115200-8N1。
+3. 将视觉端 UART4 的 `A21/TX` 接主控 UART1 的 `PA9/RX`，`A22/RX` 接 `PA8/TX`，两端共地，配置 115200-8N1。
 4. 在视觉端先确认：摄像头可出图、模型能加载、画面中钢球可检测、RTSP / UDP 输出正常。
 5. 再接入 MCU，验证请求帧 `A3 B3 01 C3` 与 12 字节回包。
 
 ## 3. 协议联调
 
-主控每次请求视觉数据时发送：
+主控仅在确认菜单 5 时发送以下锁存请求。
 
 ```text
 A3 B3 01 C3
 ```
 
-视觉端返回：
+视觉端持续发送以下检测帧。
 
 ```text
 A3 B3 | CURRENT_X_L CURRENT_X_H | UPDATE_X_L UPDATE_X_H | FLAG | 00 00 00 00 | C3
@@ -94,7 +94,17 @@ A3 B3 | CURRENT_X_L CURRENT_X_H | UPDATE_X_L UPDATE_X_H | FLAG | 00 00 00 00 | C
 6. 任务状态机切换、直线和转弯联调；
 7. 完整赛题流程。
 
-## 5. 仓库级静态验证
+## 5. 主机回归测试与发布包检查
+
+安装 Python 3 和可以生成本机可执行文件的 GCC。Windows 上可使用 MSYS2 UCRT64 的 `gcc.exe`，将其所在目录加入 `PATH`。这里使用的编译器需支持 C11，不能用只生成 Arm 指令的交叉编译器。测试不依赖 TI SDK、Keil 或 MaixPy。
+
+```powershell
+python -B -m unittest discover -s tests -v
+```
+
+测试将相机脚本生成的真实字节帧输入固件的中断处理函数，在模拟外设上检查分帧、丢球、锁存超时、姿态失效、按键消抖、编码器回绕、丢线停车、PWM 限幅和 OLED 无应答。测试用替身仅位于 `tests/stubs`，不会加入 Keil 工程。实车联调时需按[任务与失效处理](architecture.md)复核时间阈值、停止距离和重新起步行为。
+
+### 发布包静态检查
 
 在仓库根目录运行。发布包检查会拒绝 `firmware/keil/Objects/` 中的编译产物。若已用 µVision 直接构建，请在干净的检出目录中检查发布包。
 
